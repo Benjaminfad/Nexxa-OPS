@@ -1,0 +1,15 @@
+{
+  "name": "nexxa-ops",
+  "local_port": 54535,
+  "entrypoint": "bun run dev",
+  "publish": {
+    "label": "nexxa-ops",
+    "type": "http",
+    "entrypoint": "bun run prod",
+    "published_port": 58676,
+    "env": {
+      "NODE_ENV": "production",
+      "ZO_CLIENT_IDENTITY_TOKEN": "none"
+    }
+  }
+}
