@@ -1,0 +1,367 @@
+import { useEffect, useState } from "react";
+import { useParams, useNavigate, Link } from "react-router-dom";
+import { ArrowLeft, Clock, CheckCircle, AlertTriangle, Save, Trash2, TrendingUp, Bell, BellOff, Mail, X, Send, FileText, RefreshCw, CheckCircle2 } from "lucide-react";
+
+interface Incident {
+  id: number;
+  date: string;
+  description: string;
+  severity: string;
+  module: string;
+  impact: string;
+  owner: string;
+  response_time: number;
+  resolution_time: number;
+  sla_met: string;
+  escalation_summary: string;
+  notes: string;
+  status: string;
+  created_at: string;
+  last_escalation: string;
+  resolved_at: string;
+  client_notified: number;
+}
+
+const SEV_COLORS: Record<string, string> = {
+  P1: "bg-red-600 text-red-100 border-red-500/50",
+  P2: "bg-amber-600 text-amber-100 border-amber-500/50",
+  P3: "bg-yellow-600/80 text-yellow-100 border-yellow-500/50",
+  P4: "bg-green-600/80 text-green-100 border-green-500/50",
+};
+
+const SLA = {
+  P1: { maxResolution: 240 },
+  P2: { maxResolution: 480 },
+  P3: { maxResolution: 4320 },
+  P4: { maxResolution: 10080 },
+};
+
+function getMttrProgress(incident: Incident): { pct: number; elapsed: number; max: number } | null {
+  if (incident.status === "resolved") return null;
+  const sev = SLA[incident.severity as keyof typeof SLA];
+  if (!sev) return null;
+  const max = sev.maxResolution;
+  const elapsed = incident.resolution_time > 0 ? incident.resolution_time : 0;
+  return { pct: Math.min((elapsed / max) * 100, 100), elapsed, max };
+}
+
+export default function IncidentDetailPage() {
+  const { id } = useParams<{ id: string }>();
+  const navigate = useNavigate();
+  const [incident, setIncident] = useState<Incident | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [escalating, setEscalating] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [notes, setNotes] = useState("");
+  const [escalationNote, setEscalationNote] = useState("");
+  const [editStatus, setEditStatus] = useState("");
+  const [notifying, setNotifying] = useState(false);
+  const [notifySuccess, setNotifySuccess] = useState(false);
+
+  useEffect(() => {
+    if (!id) return;
+    fetch(`/api/incidents/${id}`)
+      .then(r => r.json())
+      .then(d => {
+        setIncident(d.incident);
+        setNotes(d.incident?.notes || "");
+        setEditStatus(d.incident?.status || "");
+        setLoading(false);
+      })
+      .catch(() => setLoading(false));
+  }, [id]);
+
+  async function handleSave() {
+    if (!incident) return;
+    setSaving(true);
+    await fetch(`/api/incidents/${incident.id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        status: editStatus,
+        notes,
+        resolution_time: incident.resolution_time,
+      }),
+    });
+    // Refresh
+    const r = await fetch(`/api/incidents/${incident.id}`);
+    const d = await r.json();
+    setIncident(d.incident);
+    setEditStatus(d.incident?.status || "");
+    setSaving(false);
+  }
+
+  async function handleEscalate() {
+    if (!incident) return;
+    setEscalating(true);
+    await fetch(`/api/incidents/${incident.id}/escalate`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ note: escalationNote || "Escalated to CTO" }),
+    });
+    const r = await fetch(`/api/incidents/${incident.id}`);
+    const d = await r.json();
+    setIncident(d.incident);
+    setEditStatus("escalated");
+    setEscalationNote("");
+    setEscalating(false);
+  }
+
+  async function handleDelete() {
+    if (!incident) return;
+    if (!confirm(`Delete incident "${incident.description}"? This cannot be undone.`)) return;
+    setDeleting(true);
+    await fetch(`/api/incidents/${incident.id}`, { method: "DELETE" });
+    navigate("/incidents");
+  }
+
+  async function handleToggleClientNotified() {
+    if (!incident) return;
+    const newVal = incident.client_notified ? 0 : 1;
+    await fetch(`/api/incidents/${incident.id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ client_notified: newVal }),
+    });
+    const r = await fetch(`/api/incidents/${incident.id}`);
+    const d = await r.json();
+    setIncident(d.incident);
+  }
+
+  async function handleNotifyClient() {
+    if (!incident) return;
+    setNotifying(true);
+    setNotifySuccess(false);
+    try {
+      await fetch(`/api/incidents/${incident.id}/notify`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({}),
+      });
+      const r = await fetch(`/api/incidents/${incident.id}`);
+      const d = await r.json();
+      setIncident(d.incident);
+      setNotifySuccess(true);
+      setTimeout(() => setNotifySuccess(false), 3000);
+    } finally {
+      setNotifying(false);
+    }
+  }
+
+  if (loading) return <div className="h-64 flex items-center justify-center"><div className="w-8 h-8 border-2 border-blue-500 border-t-transparent rounded-full animate-spin" /></div>;
+  if (!incident) return <div className="text-slate-400">Incident not found</div>;
+
+  const mttr = getMttrProgress(incident);
+  const canResolve = incident.status === "open" || incident.status === "escalated";
+  const canEscalate = incident.status === "open";
+
+  return (
+    <div className="max-w-3xl mx-auto space-y-5">
+      <button onClick={() => navigate(-1)} className="flex items-center gap-2 text-slate-400 hover:text-slate-200 text-sm transition-colors">
+        <ArrowLeft className="w-4 h-4" /> Back to Incidents
+      </button>
+
+      {/* Header */}
+      <div className="bg-slate-800/40 border border-slate-700/50 rounded-xl p-6">
+        <div className="flex items-start justify-between gap-4">
+          <div className="flex items-start gap-3">
+            <span className={`text-sm font-bold px-2 py-1 rounded ${SEV_COLORS[incident.severity]}`}>
+              {incident.severity}
+            </span>
+            <div>
+              <h1 className="text-lg font-bold text-white">{incident.description}</h1>
+              <p className="text-sm text-slate-400 mt-1">
+                {incident.date} · {incident.module || "No module"} · {incident.owner || "Unassigned"}
+              </p>
+            </div>
+          </div>
+          <div className="flex items-center gap-2">
+            {incident.sla_met === "met" && (
+              <span className="text-xs px-2 py-1 rounded bg-green-500/15 text-green-400 border border-green-500/30">SLA Met</span>
+            )}
+            {incident.sla_met === "missed" && (
+              <span className="text-xs px-2 py-1 rounded bg-red-500/15 text-red-400 border border-red-500/30">SLA Missed</span>
+            )}
+            <button
+              onClick={handleToggleClientNotified}
+              title={incident.client_notified ? "Client has been notified" : "Client not yet notified"}
+              className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium border transition-colors ${
+                incident.client_notified
+                  ? "bg-green-500/15 text-green-400 border-green-500/30 hover:bg-green-500/25"
+                  : "bg-slate-700/40 text-slate-400 border-slate-600 hover:bg-slate-700/60 hover:text-slate-300"
+              }`}
+            >
+              {incident.client_notified
+                ? <Bell className="w-3.5 h-3.5" />
+                : <BellOff className="w-3.5 h-3.5" />
+              }
+              {incident.client_notified ? "Notified" : "Not Notified"}
+            </button>
+            <select
+              value={editStatus}
+              onChange={e => setEditStatus(e.target.value)}
+              className="text-xs px-2 py-1 rounded bg-slate-700/50 border border-slate-600 text-slate-300 focus:outline-none"
+            >
+              <option value="open">Open</option>
+              <option value="escalated">Escalated</option>
+              <option value="resolved">Resolved</option>
+            </select>
+          </div>
+        </div>
+
+        {/* MTTR Progress Bar */}
+        {mttr && (
+          <div className="mt-4 p-3 bg-slate-900/60 rounded-lg space-y-2">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <Clock className="w-3.5 h-3.5 text-slate-400" />
+                <span className="text-xs text-slate-400">MTTR Progress</span>
+              </div>
+              <span className="text-xs text-slate-400">
+                {Math.floor(mttr.elapsed / 60)}h {mttr.elapsed % 60}m / {Math.floor(mttr.max / 60)}h max
+              </span>
+            </div>
+            <div className="w-full h-2 bg-slate-700 rounded-full overflow-hidden">
+              <div
+                className={`h-full rounded-full transition-all duration-500 ${
+                  mttr.pct >= 90 ? "bg-red-500" : mttr.pct >= 70 ? "bg-amber-500" : "bg-blue-500"
+                }`}
+                style={{ width: `${mttr.pct}%` }}
+              />
+            </div>
+            {mttr.pct >= 80 && (
+              <div className="flex items-center gap-1 text-red-400">
+                <AlertTriangle className="w-3.5 h-3.5" />
+                <span className="text-xs font-medium">
+                  {mttr.pct >= 100 ? "SLA BREACHED" : `SLA breach imminent (${Math.round(mttr.pct)}%)`}
+                </span>
+              </div>
+            )}
+          </div>
+        )}
+
+        {incident.impact && (
+          <div className="mt-3 p-3 bg-slate-900/60 rounded-lg">
+            <p className="text-xs text-slate-500 mb-1">Business Impact</p>
+            <p className="text-sm text-slate-300">{incident.impact}</p>
+          </div>
+        )}
+      </div>
+
+      {/* Escalation Timeline */}
+      {incident.escalation_summary && (
+        <div className="bg-slate-800/40 border border-red-500/20 rounded-xl p-5">
+          <div className="flex items-center gap-2 mb-3">
+            <TrendingUp className="w-4 h-4 text-red-400" />
+            <h2 className="text-sm font-semibold text-slate-200">Escalation Log</h2>
+          </div>
+          <div className="space-y-2">
+            {incident.escalation_summary.split(" | ").map((entry, i) => (
+              <p key={i} className="text-xs text-slate-400 bg-slate-900/60 rounded px-3 py-2">{entry}</p>
+            ))}
+          </div>
+          {incident.last_escalation && (
+            <p className="text-xs text-slate-600 mt-2">Last escalated: {incident.last_escalation}</p>
+          )}
+        </div>
+      )}
+
+      {/* Metrics */}
+      <div className="grid grid-cols-3 gap-4">
+        {[
+          { label: "Response Time", value: incident.response_time > 0 ? `${incident.response_time}m` : "—", icon: Clock },
+          { label: "Resolution Time", value: incident.resolution_time > 0 ? `${incident.resolution_time}m` : "—", icon: Clock },
+          { label: "Status", value: incident.status, icon: CheckCircle },
+        ].map(metric => (
+          <div key={metric.label} className="bg-slate-800/40 border border-slate-700/50 rounded-xl p-4">
+            <div className="flex items-center gap-2 mb-2">
+              <metric.icon className="w-4 h-4 text-slate-400" />
+              <span className="text-xs text-slate-500">{metric.label}</span>
+            </div>
+            <p className="text-xl font-bold text-white">{metric.value}</p>
+          </div>
+        ))}
+      </div>
+
+      {/* Notes */}
+      <div className="bg-slate-800/40 border border-slate-700/50 rounded-xl p-6 space-y-4">
+        <div>
+          <label className="block text-xs font-medium text-slate-400 mb-1.5">Notes</label>
+          <textarea
+            rows={4}
+            value={notes}
+            onChange={e => setNotes(e.target.value)}
+            placeholder="Add investigation notes, actions taken, root cause..."
+            className="w-full px-3 py-2 bg-slate-900/60 border border-slate-700/50 rounded-lg text-sm text-slate-200 placeholder-slate-600 focus:outline-none focus:border-blue-500/50 resize-none"
+          />
+        </div>
+      </div>
+
+      {/* Escalation Form */}
+      {canEscalate && (
+        <div className="bg-slate-800/40 border border-amber-500/20 rounded-xl p-5 space-y-3">
+          <div className="flex items-center gap-2">
+            <TrendingUp className="w-4 h-4 text-amber-400" />
+            <h2 className="text-sm font-semibold text-slate-200">Escalate to CTO</h2>
+          </div>
+          <input
+            type="text"
+            value={escalationNote}
+            onChange={e => setEscalationNote(e.target.value)}
+            placeholder="Reason for escalation (e.g. backend team not responding, client escalating)..."
+            className="w-full px-3 py-2 bg-slate-900/60 border border-slate-700/50 rounded-lg text-sm text-slate-200 placeholder-slate-600 focus:outline-none focus:border-amber-500/50"
+          />
+          <div className="flex justify-end">
+            <button
+              onClick={handleEscalate}
+              disabled={escalating}
+              className="flex items-center gap-2 px-4 py-2 bg-amber-600 hover:bg-amber-500 disabled:opacity-50 text-white rounded-lg text-sm font-medium transition-colors"
+            >
+              <TrendingUp className="w-4 h-4" />
+              {escalating ? "Escalating..." : "Escalate to CTO"}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Actions */}
+      <div className="bg-slate-800/40 border border-slate-700/50 rounded-xl p-5">
+        <div className="flex items-center justify-between gap-3">
+          <button
+            onClick={handleDelete}
+            disabled={deleting}
+            className="flex items-center gap-2 px-4 py-2 bg-transparent hover:bg-red-900/20 border border-slate-700 hover:border-red-500/30 text-slate-400 hover:text-red-400 rounded-lg text-sm font-medium transition-colors"
+          >
+            <Trash2 className="w-4 h-4" />
+            {deleting ? "Deleting..." : "Delete Incident"}
+          </button>
+          <div className="flex items-center gap-3">
+            {canResolve && (
+              <button
+                onClick={() => { setEditStatus("resolved"); setTimeout(handleSave, 0); }}
+                className="flex items-center gap-2 px-4 py-2 bg-green-600 hover:bg-green-500 text-white rounded-lg text-sm font-medium transition-colors"
+              >
+                <CheckCircle className="w-4 h-4" /> Mark Resolved
+              </button>
+            )}
+            <button
+              onClick={handleNotifyClient}
+              disabled={notifying}
+              className="flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white rounded-lg text-sm font-medium transition-colors"
+            >
+              <Mail className="w-4 h-4" /> {notifying ? "Notifying..." : "Notify Client"}
+            </button>
+            <button
+              onClick={handleSave}
+              disabled={saving}
+              className="flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white rounded-lg text-sm font-medium transition-colors"
+            >
+              <Save className="w-4 h-4" /> {saving ? "Saving..." : "Save Changes"}
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
