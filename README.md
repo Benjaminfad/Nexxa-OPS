@@ -1,6 +1,6 @@
-# Nexxa Ops Internal Tool (Frontend)
+# Nectar ICL (Frontend)
 
-Nexxa Ops is an internal incident operations dashboard used by the team to monitor incident health, manage response workflows, and review analytics.
+Nectar ICL is an internal incident operations dashboard used by the team to monitor incident health, manage response workflows, and review analytics.
 
 Production app:
 

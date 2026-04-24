@@ -1,0 +1,137 @@
+<svg width="1400" height="980" viewBox="0 0 1400 980" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1400" y2="980" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#0F172A"/>
+      <stop offset="1" stop-color="#111827"/>
+    </linearGradient>
+    <linearGradient id="card" x1="0" y1="0" x2="0" y2="1">
+      <stop stop-color="#1E293B"/>
+      <stop offset="1" stop-color="#0F172A"/>
+    </linearGradient>
+    <style>
+      .title { font: 700 40px 'Segoe UI', Arial, sans-serif; fill: #F8FAFC; }
+      .subtitle { font: 500 18px 'Segoe UI', Arial, sans-serif; fill: #94A3B8; }
+      .h2 { font: 700 22px 'Segoe UI', Arial, sans-serif; fill: #E2E8F0; }
+      .body { font: 500 16px 'Segoe UI', Arial, sans-serif; fill: #CBD5E1; }
+      .small { font: 500 14px 'Segoe UI', Arial, sans-serif; fill: #94A3B8; }
+      .mono { font: 700 15px Consolas, 'Courier New', monospace; fill: #BFDBFE; }
+      .kpi { font: 700 24px 'Segoe UI', Arial, sans-serif; fill: #F8FAFC; }
+    </style>
+  </defs>
+
+  <rect x="0" y="0" width="1400" height="980" fill="url(#bg)"/>
+
+  <text x="48" y="64" class="title">Nectar ICL Analytics Tab - Visual Guide</text>
+  <text x="48" y="96" class="subtitle">How to read SLA compliance, MTTR trend, and SLA reference values</text>
+
+  <rect x="40" y="128" width="1320" height="110" rx="16" fill="url(#card)" stroke="#334155"/>
+  <text x="64" y="164" class="h2">1) Data Flow</text>
+  <text x="64" y="196" class="body">Analytics page loads 3 endpoints together:</text>
+  <text x="410" y="196" class="mono">/api/analytics/summary</text>
+  <text x="640" y="196" class="body">+</text>
+  <text x="665" y="196" class="mono">/api/analytics/mttr</text>
+  <text x="865" y="196" class="body">+</text>
+  <text x="890" y="196" class="mono">/api/analytics/sla</text>
+  <text x="64" y="222" class="small">If any endpoint fails, the page may show incomplete cards/charts.</text>
+
+  <rect x="40" y="258" width="640" height="300" rx="16" fill="url(#card)" stroke="#334155"/>
+  <text x="64" y="294" class="h2">2) KPI Cards (Top Summary)</text>
+
+  <rect x="64" y="312" width="284" height="104" rx="12" fill="#052E16" stroke="#166534"/>
+  <text x="82" y="344" class="small">Compliance Rate</text>
+  <text x="82" y="374" class="kpi">met / (total - pending) * 100</text>
+  <text x="82" y="398" class="small">Pending = unresolved OR no SLA result yet</text>
+
+  <rect x="364" y="312" width="284" height="104" rx="12" fill="#0C4A6E" stroke="#0369A1"/>
+  <text x="382" y="344" class="small">Average MTTR</text>
+  <text x="382" y="374" class="kpi">Avg(resolution_time)</text>
+  <text x="382" y="398" class="small">Resolved incidents only</text>
+
+  <rect x="64" y="430" width="284" height="104" rx="12" fill="#052E16" stroke="#166534"/>
+  <text x="82" y="462" class="small">SLA Met</text>
+  <text x="82" y="492" class="kpi">Count where sla_met = "met"</text>
+
+  <rect x="364" y="430" width="284" height="104" rx="12" fill="#450A0A" stroke="#991B1B"/>
+  <text x="382" y="462" class="small">SLA Missed</text>
+  <text x="382" y="492" class="kpi">Count where sla_met = "missed"</text>
+
+  <rect x="700" y="258" width="660" height="300" rx="16" fill="url(#card)" stroke="#334155"/>
+  <text x="724" y="294" class="h2">3) MTTR Trend (30 Days)</text>
+  <text x="724" y="324" class="body">Each row represents one day. Bar length = day's avg MTTR relative to max day.</text>
+
+  <text x="724" y="356" class="small">2026-04-20</text>
+  <rect x="830" y="342" width="440" height="22" rx="11" fill="#1E293B"/>
+  <rect x="830" y="342" width="360" height="22" rx="11" fill="#2563EB"/>
+  <text x="1210" y="357" class="small">180m | 4 incidents</text>
+
+  <text x="724" y="394" class="small">2026-04-21</text>
+  <rect x="830" y="380" width="440" height="22" rx="11" fill="#1E293B"/>
+  <rect x="830" y="380" width="180" height="22" rx="11" fill="#2563EB"/>
+  <text x="1210" y="395" class="small">90m | 2 incidents</text>
+
+  <text x="724" y="432" class="small">2026-04-22</text>
+  <rect x="830" y="418" width="440" height="22" rx="11" fill="#1E293B"/>
+  <rect x="830" y="418" width="420" height="22" rx="11" fill="#2563EB"/>
+  <text x="1210" y="433" class="small">210m | 1 incident</text>
+
+  <text x="724" y="474" class="body">How to read it:</text>
+  <text x="724" y="500" class="small">- Taller/wider bars over several days = recovery process slowing down</text>
+  <text x="724" y="524" class="small">- High MTTR with very low count may be a single outlier</text>
+
+  <rect x="40" y="578" width="640" height="360" rx="16" fill="url(#card)" stroke="#334155"/>
+  <text x="64" y="614" class="h2">4) MTTR by Severity</text>
+  <text x="64" y="642" class="body">Shows average resolution time grouped by P1/P2/P3/P4.</text>
+
+  <text x="64" y="678" class="small">P1</text>
+  <rect x="110" y="664" width="430" height="18" rx="9" fill="#1E293B"/>
+  <rect x="110" y="664" width="300" height="18" rx="9" fill="#DC2626"/>
+  <text x="556" y="678" class="small">150m avg | count 5</text>
+
+  <text x="64" y="712" class="small">P2</text>
+  <rect x="110" y="698" width="430" height="18" rx="9" fill="#1E293B"/>
+  <rect x="110" y="698" width="220" height="18" rx="9" fill="#D97706"/>
+  <text x="556" y="712" class="small">110m avg | count 9</text>
+
+  <text x="64" y="746" class="small">P3</text>
+  <rect x="110" y="732" width="430" height="18" rx="9" fill="#1E293B"/>
+  <rect x="110" y="732" width="120" height="18" rx="9" fill="#CA8A04"/>
+  <text x="556" y="746" class="small">60m avg | count 14</text>
+
+  <text x="64" y="780" class="small">P4</text>
+  <rect x="110" y="766" width="430" height="18" rx="9" fill="#1E293B"/>
+  <rect x="110" y="766" width="70" height="18" rx="9" fill="#16A34A"/>
+  <text x="556" y="780" class="small">35m avg | count 8</text>
+
+  <text x="64" y="826" class="small">Use this to compare urgency handling quality across severities.</text>
+  <text x="64" y="850" class="small">If P1/P2 averages are high, tighten escalation and ownership response.</text>
+
+  <rect x="700" y="578" width="660" height="360" rx="16" fill="url(#card)" stroke="#334155"/>
+  <text x="724" y="614" class="h2">5) SLA Reference (Policy Table)</text>
+  <text x="724" y="642" class="body">Display uses Response / Resolution in minutes.</text>
+
+  <rect x="724" y="664" width="612" height="36" rx="8" fill="#0B1220"/>
+  <text x="742" y="688" class="small">Severity</text>
+  <text x="880" y="688" class="small">Target (Resp/Res)</text>
+  <text x="1090" y="688" class="small">Max (Resp/Res)</text>
+
+  <text x="742" y="724" class="body">P1</text>
+  <text x="880" y="724" class="body">15 / 120</text>
+  <text x="1090" y="724" class="body">30 / 240</text>
+
+  <text x="742" y="758" class="body">P2</text>
+  <text x="880" y="758" class="body">60 / 240</text>
+  <text x="1090" y="758" class="body">120 / 480</text>
+
+  <text x="742" y="792" class="body">P3</text>
+  <text x="880" y="792" class="body">240 / 1440</text>
+  <text x="1090" y="792" class="body">480 / 4320</text>
+
+  <text x="742" y="826" class="body">P4</text>
+  <text x="880" y="826" class="body">2880 / 4320</text>
+  <text x="1090" y="826" class="body">5760 / 10080</text>
+
+  <text x="724" y="874" class="small">SLA status logic:</text>
+  <text x="724" y="898" class="small">- met: resolution_time &lt;= targetResolution</text>
+  <text x="724" y="920" class="small">- at_risk: between targetResolution and maxResolution</text>
+  <text x="724" y="944" class="small">- missed: resolution_time &gt; maxResolution</text>
+</svg>

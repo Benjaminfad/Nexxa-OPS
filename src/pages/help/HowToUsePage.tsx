@@ -37,7 +37,7 @@ export default function HowToUsePage() {
             <BookOpenCheck className="w-5 h-5" />
           </div>
           <div>
-            <h1 className="text-2xl font-bold text-white">How To Use Nexxa Ops</h1>
+            <h1 className="text-2xl font-bold text-white">How To Use Nectar ICL</h1>
             <p className="text-slate-300 text-sm mt-1">
               A practical operator guide for incident triage, escalation, client comms, and post-incident review.
             </p>

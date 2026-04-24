@@ -1,0 +1,24 @@
+<svg width="620" height="180" viewBox="0 0 620 180" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="nectarGradient" x1="24" y1="24" x2="124" y2="124" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#14B8A6"/>
+      <stop offset="1" stop-color="#0EA5E9"/>
+    </linearGradient>
+    <linearGradient id="leafGradient" x1="78" y1="36" x2="98" y2="66" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#34D399"/>
+      <stop offset="1" stop-color="#10B981"/>
+    </linearGradient>
+    <style>
+      .wordmark-main { font: 700 58px 'Segoe UI', Arial, sans-serif; fill: #E2E8F0; letter-spacing: 0.4px; }
+      .wordmark-sub { font: 600 28px 'Segoe UI', Arial, sans-serif; fill: #38BDF8; letter-spacing: 3px; }
+    </style>
+  </defs>
+
+  <rect x="20" y="20" width="110" height="110" rx="28" fill="#0F172A" stroke="#334155"/>
+  <path d="M52 100V52H68L90 84V52H104V100H88L66 68V100H52Z" fill="url(#nectarGradient)"/>
+  <path d="M89 37C95 40 98 44 99 49C92 50 87 48 83 43C85 40 87 38 89 37Z" fill="url(#leafGradient)"/>
+  <circle cx="106" cy="48" r="3" fill="#A7F3D0"/>
+
+  <text x="154" y="84" class="wordmark-main">Nectar</text>
+  <text x="158" y="120" class="wordmark-sub">ICL</text>
+</svg>
