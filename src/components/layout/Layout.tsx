@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Outlet, NavLink } from "react-router-dom";
-import { LayoutDashboard, AlertCircle, BarChart3, BookOpen, Menu, X } from "lucide-react";
+import { LayoutDashboard, AlertCircle, BarChart3, BookOpen, CircleHelp, Menu, X } from "lucide-react";
 
 export default function Layout() {
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -10,6 +10,7 @@ export default function Layout() {
     { to: "/incidents", icon: AlertCircle, label: "Incidents" },
     { to: "/analytics", icon: BarChart3, label: "Analytics" },
     { to: "/playbook", icon: BookOpen, label: "Playbook" },
+    { to: "/how-to-use", icon: CircleHelp, label: "How To Use" },
   ];
 
   return (

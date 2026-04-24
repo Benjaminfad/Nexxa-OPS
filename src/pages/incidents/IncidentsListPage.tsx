@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { Plus, Search, Download, Trash2, AlertTriangle } from "lucide-react";
+import { Plus, Search, Download, Trash2, AlertTriangle, ChevronLeft, ChevronRight, RotateCcw } from "lucide-react";
 import { apiUrl } from "@/lib/api";
 
 interface Incident {
@@ -81,11 +81,24 @@ export default function IncidentsListPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
+
+  const PAGE_SIZE = 8;
   const statusFilter = searchParams.get("status") || "";
+  const searchTerm = searchParams.get("q") || "";
+  const currentPage = Math.max(1, Number(searchParams.get("page") || "1"));
 
   useEffect(() => {
     fetchIncidents();
   }, []);
+
+  function updateQuery(updates: Record<string, string | null>) {
+    const next = new URLSearchParams(searchParams);
+    Object.entries(updates).forEach(([key, value]) => {
+      if (!value) next.delete(key);
+      else next.set(key, value);
+    });
+    setSearchParams(next);
+  }
 
   function fetchIncidents() {
     setLoading(true);
@@ -103,17 +116,54 @@ export default function IncidentsListPage() {
     fetchIncidents();
   }
 
+  function clearFilters() {
+    setSearchParams({});
+  }
+
+  const normalizedQuery = searchTerm.trim().toLowerCase();
   const openIncidents = incidents.filter(i => i.status === "open" || i.status === "escalated");
   const atRisk = openIncidents.filter(i => getMttrWarning(i) !== null);
 
-  const filtered = statusFilter
-    ? incidents.filter(i => i.status === statusFilter)
-    : incidents;
+  const filtered = incidents.filter((incident) => {
+    const statusOk = statusFilter ? incident.status === statusFilter : true;
+    if (!statusOk) return false;
+    if (!normalizedQuery) return true;
+
+    const haystack = [
+      incident.id,
+      incident.description,
+      incident.module,
+      incident.owner,
+      incident.severity,
+      incident.status,
+      incident.date,
+    ]
+      .join(" ")
+      .toLowerCase();
+
+    return haystack.includes(normalizedQuery);
+  });
+
+  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  const safePage = Math.min(currentPage, totalPages);
+  const pageStart = (safePage - 1) * PAGE_SIZE;
+  const pagedIncidents = filtered.slice(pageStart, pageStart + PAGE_SIZE);
+
+  useEffect(() => {
+    if (safePage !== currentPage) {
+      updateQuery({ page: String(safePage) });
+    }
+  }, [safePage, currentPage]);
 
   return (
     <div className="space-y-5">
-      <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-bold text-white">Incidents</h1>
+      <div className="flex items-center justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-bold text-white">Incidents</h1>
+          <p className="text-xs text-slate-500 mt-1">
+            {filtered.length} result{filtered.length === 1 ? "" : "s"}{normalizedQuery ? ` for "${searchTerm}"` : ""}
+          </p>
+        </div>
         <div className="flex items-center gap-2">
           <a
             href={apiUrl("/api/incidents/export")}
@@ -132,7 +182,6 @@ export default function IncidentsListPage() {
         </div>
       </div>
 
-      {/* MTTR Alert Bar */}
       {atRisk.length > 0 && (
         <div className="bg-red-900/20 border border-red-500/30 rounded-xl px-4 py-3 flex items-center gap-3">
           <AlertTriangle className="w-5 h-5 text-red-400 shrink-0" />
@@ -157,13 +206,14 @@ export default function IncidentsListPage() {
         </div>
       )}
 
-      {/* Filters */}
-      <div className="flex items-center gap-3">
-        <div className="relative flex-1 max-w-sm">
+      <div className="flex flex-col sm:flex-row sm:items-center gap-3">
+        <div className="relative flex-1 sm:max-w-sm">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
           <input
             type="text"
-            placeholder="Search incidents..."
+            value={searchTerm}
+            onChange={e => updateQuery({ q: e.target.value || null, page: "1" })}
+            placeholder="Search by id, owner, module, severity..."
             className="w-full pl-10 pr-4 py-2 bg-slate-800/60 border border-slate-700/50 rounded-lg text-sm text-slate-200 placeholder-slate-500 focus:outline-none focus:border-blue-500/50"
           />
         </div>
@@ -171,7 +221,7 @@ export default function IncidentsListPage() {
           {["", "open", "resolved", "escalated"].map(status => (
             <button
               key={status}
-              onClick={() => setSearchParams(status ? { status } : {})}
+              onClick={() => updateQuery({ status: status || null, page: "1" })}
               className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${
                 statusFilter === status
                   ? "bg-blue-600/20 text-blue-400 border border-blue-500/30"
@@ -182,9 +232,17 @@ export default function IncidentsListPage() {
             </button>
           ))}
         </div>
+        {(statusFilter || searchTerm) && (
+          <button
+            onClick={clearFilters}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs border border-slate-700 text-slate-300 hover:bg-slate-800/60"
+          >
+            <RotateCcw className="w-3.5 h-3.5" />
+            Clear
+          </button>
+        )}
       </div>
 
-      {/* Table */}
       {loading ? (
         <div className="space-y-3">{[...Array(5)].map((_, i) => <div key={i} className="h-14 bg-slate-800/40 rounded-lg animate-pulse" />)}</div>
       ) : filtered.length === 0 ? (
@@ -193,81 +251,163 @@ export default function IncidentsListPage() {
           <Link to="/incidents/new" className="text-blue-400 hover:underline mt-2 inline-block">Create the first one</Link>
         </div>
       ) : (
-        <div className="overflow-x-auto -mx-4 sm:mx-0">
-          <div className="min-w-[640px] sm:min-w-0">
-            <table className="w-full">
-              <thead>
-                <tr className="border-b border-slate-700/50">
-                  <th className="text-left px-3 py-3 text-xs font-semibold text-slate-400 uppercase">Sev</th>
-                  <th className="text-left px-3 py-3 text-xs font-semibold text-slate-400 uppercase">Description</th>
-                  <th className="text-left px-3 py-3 text-xs font-semibold text-slate-400 uppercase hidden sm:table-cell">Module</th>
-                  <th className="text-left px-3 py-3 text-xs font-semibold text-slate-400 uppercase hidden md:table-cell">Owner</th>
-                  <th className="text-left px-3 py-3 text-xs font-semibold text-slate-400 uppercase hidden sm:table-cell">Date</th>
-                  <th className="text-left px-3 py-3 text-xs font-semibold text-slate-400 uppercase">Status</th>
-                  <th className="text-left px-3 py-3 text-xs font-semibold text-slate-400 uppercase hidden sm:table-cell">MTTR</th>
-                  <th className="text-right px-3 py-3 text-xs font-semibold text-slate-400 uppercase">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-700/30">
-                {filtered.map(incident => (
-                  <tr key={incident.id} className="hover:bg-slate-700/20 transition-colors">
-                    <td className="px-3 py-3">
-                      <span className={`text-xs font-bold px-1.5 py-0.5 rounded ${SEV_COLORS[incident.severity]}`}>
-                        {incident.severity}
-                      </span>
-                    </td>
-                    <td className="px-3 py-3">
-                      <Link to={`/incidents/${incident.id}`} className="text-sm text-slate-200 hover:text-white transition-colors">
-                        {incident.description}
-                      </Link>
-                    </td>
-                    <td className="px-3 py-3 text-sm text-slate-400 hidden sm:table-cell">{incident.module || "-"}</td>
-                    <td className="px-3 py-3 text-sm text-slate-400 hidden md:table-cell">{incident.owner || "-"}</td>
-                    <td className="px-3 py-3 text-sm text-slate-400 hidden sm:table-cell">{incident.date}</td>
-                    <td className="px-3 py-3">
-                      <span className={`text-xs px-2 py-0.5 rounded-full border ${STATUS_COLORS[incident.status] || STATUS_COLORS.open}`}>
-                        {incident.status}
-                      </span>
-                    </td>
-                    <td className="px-3 py-3 hidden sm:table-cell">
-                      <MttrWarningBadge incident={incident} />
-                    </td>
-                    <td className="px-3 py-3 text-right">
-                      {confirmDelete === incident.id ? (
-                        <div className="flex items-center justify-end gap-2">
-                          <span className="text-xs text-slate-400">Delete?</span>
-                          <button
-                            onClick={() => handleDelete(incident.id)}
-                            disabled={deleting}
-                            className="text-xs px-2 py-1 bg-red-600 hover:bg-red-500 text-white rounded transition-colors"
-                          >
-                            {deleting ? "..." : "Yes"}
-                          </button>
-                          <button
-                            onClick={() => setConfirmDelete(null)}
-                            className="text-xs px-2 py-1 bg-slate-600 hover:bg-slate-500 text-white rounded transition-colors"
-                          >
-                            No
-                          </button>
-                        </div>
-                      ) : (
-                        <button
-                          onClick={() => setConfirmDelete(incident.id)}
-                          className="p-1.5 text-slate-500 hover:text-red-400 hover:bg-slate-700/50 rounded transition-colors"
-                          title="Delete incident"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+        <>
+          <div className="md:hidden space-y-3">
+            {pagedIncidents.map((incident) => (
+              <div key={incident.id} className="rounded-xl border border-slate-700/50 bg-slate-800/40 p-3 space-y-3">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <Link to={`/incidents/${incident.id}`} className="text-sm font-medium text-slate-100 hover:text-white block truncate">
+                      {incident.description}
+                    </Link>
+                    <p className="text-xs text-slate-500 mt-1">
+                      {incident.module || "-"} - {incident.owner || "-"}
+                    </p>
+                  </div>
+                  <span className={`text-xs font-bold px-1.5 py-0.5 rounded shrink-0 ${SEV_COLORS[incident.severity]}`}>
+                    {incident.severity}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className={`text-xs px-2 py-0.5 rounded-full border ${STATUS_COLORS[incident.status] || STATUS_COLORS.open}`}>
+                    {incident.status}
+                  </span>
+                  <MttrWarningBadge incident={incident} />
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="text-xs text-slate-500">{incident.date}</span>
+                  {confirmDelete === incident.id ? (
+                    <div className="flex items-center gap-2">
+                      <button
+                        onClick={() => handleDelete(incident.id)}
+                        disabled={deleting}
+                        className="text-xs px-2 py-1 bg-red-600 hover:bg-red-500 text-white rounded transition-colors"
+                      >
+                        {deleting ? "..." : "Yes"}
+                      </button>
+                      <button
+                        onClick={() => setConfirmDelete(null)}
+                        className="text-xs px-2 py-1 bg-slate-600 hover:bg-slate-500 text-white rounded transition-colors"
+                      >
+                        No
+                      </button>
+                    </div>
+                  ) : (
+                    <button
+                      onClick={() => setConfirmDelete(incident.id)}
+                      className="p-1.5 text-slate-500 hover:text-red-400 hover:bg-slate-700/50 rounded transition-colors"
+                      title="Delete incident"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  )}
+                </div>
+              </div>
+            ))}
           </div>
-        </div>
+
+          <div className="hidden md:block overflow-x-auto -mx-4 sm:mx-0">
+            <div className="min-w-[640px] sm:min-w-0">
+              <table className="w-full">
+                <thead>
+                  <tr className="border-b border-slate-700/50">
+                    <th className="text-left px-3 py-3 text-xs font-semibold text-slate-400 uppercase">Sev</th>
+                    <th className="text-left px-3 py-3 text-xs font-semibold text-slate-400 uppercase">Description</th>
+                    <th className="text-left px-3 py-3 text-xs font-semibold text-slate-400 uppercase hidden sm:table-cell">Module</th>
+                    <th className="text-left px-3 py-3 text-xs font-semibold text-slate-400 uppercase hidden md:table-cell">Owner</th>
+                    <th className="text-left px-3 py-3 text-xs font-semibold text-slate-400 uppercase hidden sm:table-cell">Date</th>
+                    <th className="text-left px-3 py-3 text-xs font-semibold text-slate-400 uppercase">Status</th>
+                    <th className="text-left px-3 py-3 text-xs font-semibold text-slate-400 uppercase hidden sm:table-cell">MTTR</th>
+                    <th className="text-right px-3 py-3 text-xs font-semibold text-slate-400 uppercase">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-700/30">
+                  {pagedIncidents.map(incident => (
+                    <tr key={incident.id} className="hover:bg-slate-700/20 transition-colors">
+                      <td className="px-3 py-3">
+                        <span className={`text-xs font-bold px-1.5 py-0.5 rounded ${SEV_COLORS[incident.severity]}`}>
+                          {incident.severity}
+                        </span>
+                      </td>
+                      <td className="px-3 py-3">
+                        <Link to={`/incidents/${incident.id}`} className="text-sm text-slate-200 hover:text-white transition-colors">
+                          {incident.description}
+                        </Link>
+                      </td>
+                      <td className="px-3 py-3 text-sm text-slate-400 hidden sm:table-cell">{incident.module || "-"}</td>
+                      <td className="px-3 py-3 text-sm text-slate-400 hidden md:table-cell">{incident.owner || "-"}</td>
+                      <td className="px-3 py-3 text-sm text-slate-400 hidden sm:table-cell">{incident.date}</td>
+                      <td className="px-3 py-3">
+                        <span className={`text-xs px-2 py-0.5 rounded-full border ${STATUS_COLORS[incident.status] || STATUS_COLORS.open}`}>
+                          {incident.status}
+                        </span>
+                      </td>
+                      <td className="px-3 py-3 hidden sm:table-cell">
+                        <MttrWarningBadge incident={incident} />
+                      </td>
+                      <td className="px-3 py-3 text-right">
+                        {confirmDelete === incident.id ? (
+                          <div className="flex items-center justify-end gap-2">
+                            <span className="text-xs text-slate-400">Delete?</span>
+                            <button
+                              onClick={() => handleDelete(incident.id)}
+                              disabled={deleting}
+                              className="text-xs px-2 py-1 bg-red-600 hover:bg-red-500 text-white rounded transition-colors"
+                            >
+                              {deleting ? "..." : "Yes"}
+                            </button>
+                            <button
+                              onClick={() => setConfirmDelete(null)}
+                              className="text-xs px-2 py-1 bg-slate-600 hover:bg-slate-500 text-white rounded transition-colors"
+                            >
+                              No
+                            </button>
+                          </div>
+                        ) : (
+                          <button
+                            onClick={() => setConfirmDelete(incident.id)}
+                            className="p-1.5 text-slate-500 hover:text-red-400 hover:bg-slate-700/50 rounded transition-colors"
+                            title="Delete incident"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div className="flex items-center justify-between gap-3 pt-1">
+            <p className="text-xs text-slate-500">
+              Showing {pageStart + 1}-{Math.min(pageStart + PAGE_SIZE, filtered.length)} of {filtered.length}
+            </p>
+            <div className="flex items-center gap-1">
+              <button
+                onClick={() => updateQuery({ page: String(Math.max(1, safePage - 1)) })}
+                disabled={safePage === 1}
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs border border-slate-700 text-slate-300 hover:bg-slate-800/60 disabled:opacity-40 disabled:hover:bg-transparent"
+              >
+                <ChevronLeft className="w-3.5 h-3.5" />
+                Prev
+              </button>
+              <span className="text-xs text-slate-400 px-2">
+                Page {safePage} / {totalPages}
+              </span>
+              <button
+                onClick={() => updateQuery({ page: String(Math.min(totalPages, safePage + 1)) })}
+                disabled={safePage === totalPages}
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs border border-slate-700 text-slate-300 hover:bg-slate-800/60 disabled:opacity-40 disabled:hover:bg-transparent"
+              >
+                Next
+                <ChevronRight className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          </div>
+        </>
       )}
     </div>
   );
 }
-

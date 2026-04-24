@@ -7,6 +7,7 @@ import IncidentDetailPage from "@/pages/incidents/IncidentDetailPage";
 import NewIncidentPage from "@/pages/incidents/NewIncidentPage";
 import AnalyticsPage from "@/pages/analytics/AnalyticsPage";
 import PlaybookPage from "@/pages/playbook/PlaybookPage";
+import HowToUsePage from "@/pages/help/HowToUsePage";
 
 export default function App() {
   return (
@@ -20,6 +21,7 @@ export default function App() {
             <Route path="/incidents/:id" element={<IncidentDetailPage />} />
             <Route path="/analytics" element={<AnalyticsPage />} />
             <Route path="/playbook" element={<PlaybookPage />} />
+            <Route path="/how-to-use" element={<HowToUsePage />} />
           </Route>
         </Routes>
       </BrowserRouter>
