@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { AlertCircle, CheckCircle, TrendingUp, Clock, Plus } from "lucide-react";
+import { apiUrl } from "@/lib/api";
 
 interface Summary {
   total: number;
@@ -11,7 +12,7 @@ interface Summary {
   severity_counts: Record<string, number>;
   avg_mttr_minutes: number;
   created_today: number;
-  recent_activity: { id: number; description: string; severity: string; status: string; date: string }[];
+  recent_activity: { id: string; description: string; severity: string; status: string; date: string }[];
 }
 
 const SEV_COLORS: Record<string, string> = {
@@ -26,7 +27,7 @@ export default function DashboardPage() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    fetch("/api/analytics/summary")
+    fetch(apiUrl("/api/analytics/summary"))
       .then(r => r.json())
       .then(d => { setData(d); setLoading(false); })
       .catch(() => setLoading(false));
@@ -65,7 +66,7 @@ export default function DashboardPage() {
     },
     {
       label: "Avg MTTR",
-      value: data.avg_mttr_minutes > 0 ? `${Math.round(data.avg_mttr_minutes)}m` : "—",
+      value: data.avg_mttr_minutes > 0 ? `${Math.round(data.avg_mttr_minutes)}m` : "-",
       icon: Clock,
       color: "text-blue-400",
       bg: "bg-blue-500/10 border-blue-500/20",
@@ -75,7 +76,7 @@ export default function DashboardPage() {
       label: "SLA Compliance",
       value: data.sla_met.met + data.sla_met.missed > 0
         ? `${Math.round((data.sla_met.met / (data.sla_met.met + data.sla_met.missed)) * 100)}%`
-        : "—",
+        : "-",
       icon: TrendingUp,
       color: data.sla_met.missed > 0 ? "text-red-400" : "text-green-400",
       bg: data.sla_met.missed > 0 ? "bg-red-500/10 border-red-500/20" : "bg-green-500/10 border-green-500/20",
@@ -90,7 +91,7 @@ export default function DashboardPage() {
         <div>
           <h1 className="text-2xl font-bold text-white">Operations Dashboard</h1>
           <p className="text-slate-400 text-sm mt-1">
-            {data.total} total incidents · {data.created_today} created today
+            {data.total} total incidents - {data.created_today} created today
           </p>
         </div>
         <Link
@@ -184,3 +185,4 @@ export default function DashboardPage() {
     </div>
   );
 }
+

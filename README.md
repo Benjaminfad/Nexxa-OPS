@@ -54,7 +54,7 @@ This is a **Zo Site** - a web application running on a user's Zo computer that c
 - SPA fallback: all non-API routes serve `dist/index.html`
 - **Environment**: Site is published and accessible to anyone on the internet at a public URL
 
-NEVER use the scripts `bun run dev` or `bun run prod`. The Zo system handles running the site in the correct mode based on context. All process management of the server is handled by Zo. Never restart or stop the server manually.
+When running inside Zo, the system manages these commands for you. When running the app locally on Windows or another desktop environment, use the scripts yourself.
 
 ## Viewing, Verification, and Debugging (agent-browser)
 
@@ -350,66 +350,42 @@ app.get("/myfile", async (c) => {
 
 ### Database
 
-This application is database-agnostic and doesn't include a database by default. For most use cases, SQLite is recommended.
+This project now includes a built-in lightweight database setup for incident CRUD.
 
-**Using Bun's Built-in SQLite:**
+- Database engine: SQLite via Bun's native `bun:sqlite`
+- Default local path: `data/nexxa_incidents.db`
+- Override path: set `INCIDENTS_DB_PATH`
+- DB bootstrap and path resolution: `backend-lib/db.ts`
+- Incident CRUD and analytics logic: `backend-lib/incidents-service.ts`
 
-```ts
-import { Database } from "bun:sqlite";
+Why SQLite is the right fit here:
 
-// Create/open database
-const db = new Database("mydb.sqlite");
+- It is file-based, so there is no separate database server to install or run
+- It handles this internal-tool workload well: one user or a small team logging incidents and exporting reports
+- It keeps backup and portability simple because the app state lives in one file
 
-// Create table
-db.run(`
-  CREATE TABLE IF NOT EXISTS users (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    name TEXT NOT NULL,
-    email TEXT UNIQUE
-  )
-`);
+Example override on Windows PowerShell:
 
-// Insert data
-const insert = db.prepare("INSERT INTO users (name, email) VALUES (?, ?)");
-insert.run("John Doe", "john@example.com");
-
-// Query data
-const query = db.query("SELECT * FROM users WHERE name = ?");
-const users = query.all("John Doe");
-
-// Close when done
-db.close();
-```
-
-**In a Hono route:**
-
-```ts
-app.get("/api/users", (c) => {
-  const db = new Database("mydb.sqlite");
-  const users = db.query("SELECT * FROM users").all();
-  db.close();
-  return c.json({ users });
-});
-
-app.post("/api/users", async (c) => {
-  const { name, email } = await c.req.json();
-  const db = new Database("mydb.sqlite");
-
-  try {
-    const insert = db.prepare("INSERT INTO users (name, email) VALUES (?, ?)");
-    insert.run(name, email);
-    db.close();
-    return c.json({ success: true }, 201);
-  } catch (error) {
-    db.close();
-    return c.json({ error: "Failed to create user" }, 400);
-  }
-});
+```powershell
+$env:INCIDENTS_DB_PATH="C:\\Users\\User\\Nexxa-OPS\\data\\nexxa_incidents.db"
 ```
 
 ## Scripts
 
-- `bunx tsc --noEmit` - Type check
+- `bun run clear-cache` - removes Vite cache in a cross-platform way
+- `bun run dev` - starts the Bun + Hono + Vite middleware server for local development
+- `bun run build` - builds the React frontend into `dist/`
+- `bun run prod` - builds and runs the production server locally
+- `bunx tsc --noEmit` - type check
+
+For local Windows usage:
+
+1. Install Bun
+2. Run `bun install`
+3. Run `bun run dev`
+4. Open `http://localhost:3000`
+
+The project also includes `dev-server.ts` and `prod-server.ts` so `NODE_ENV` is set in a Windows-safe way instead of relying on Unix shell syntax.
 
 ## Important Notes
 
@@ -422,9 +398,16 @@ app.post("/api/users", async (c) => {
 ### Environment Variables
 
 - `NODE_ENV=production` switches to production mode
-- `ZO_CLIENT_IDENTITY_TOKEN` required for calling Zo API
+- `ZO_CLIENT_IDENTITY_TOKEN` required for Zo API integrations such as client email notifications
+- `INCIDENTS_DB_PATH` optionally overrides the default SQLite file location
 - Access server vars via `process.env.VAR_NAME` in server code
 - Access client vars prefixed with `VITE_` via `import.meta.env.VITE_VAR_NAME` in React code
+
+Local mode limitations:
+
+- The incident CRUD dashboard works locally with SQLite
+- Client notification works only if `ZO_CLIENT_IDENTITY_TOKEN` or `ZO_API_KEY` is available
+- Without that token, the app now returns a clear disabled message instead of silently failing
 
 ### File System Access
 

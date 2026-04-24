@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { BarChart3, CheckCircle, XCircle, AlertTriangle } from "lucide-react";
+import { BarChart3, CheckCircle, XCircle } from "lucide-react";
+import { apiUrl } from "@/lib/api";
 
 interface Summary {
   total: number;
@@ -13,7 +14,8 @@ interface Summary {
 }
 
 interface TrendPoint { date: string; avg_mttr: number; count: number }
-interface MttrData { trend: TrendPoint[]; by_severity: { severity: string; avg_mttr: number; count: number }[] }
+interface MttrBySeverityPoint { severity: string; avg_mttr: number; count: number }
+interface MttrData { trend: TrendPoint[]; by_severity: MttrBySeverityPoint[] }
 interface SlaData { overall: { total: number; met: number; missed: number; at_risk: number; pending: number; compliance_rate: number }; sla_windows: Record<string, any> }
 
 export default function AnalyticsPage() {
@@ -24,9 +26,9 @@ export default function AnalyticsPage() {
 
   useEffect(() => {
     Promise.all([
-      fetch("/api/analytics/summary").then(r => r.json()),
-      fetch("/api/analytics/mttr").then(r => r.json()),
-      fetch("/api/analytics/sla").then(r => r.json()),
+      fetch(apiUrl("/api/analytics/summary")).then(r => r.json()),
+      fetch(apiUrl("/api/analytics/mttr")).then(r => r.json()),
+      fetch(apiUrl("/api/analytics/sla")).then(r => r.json()),
     ]).then(([s, m, sl]) => {
       setSummary(s);
       setMttr(m);
@@ -41,6 +43,7 @@ export default function AnalyticsPage() {
 
   const maxMTTR = mttr?.trend?.length ? Math.max(...mttr.trend.map(t => t.avg_mttr)) : 1;
   const compliance = sla?.overall?.compliance_rate ?? 0;
+  const mttrBySeverity = mttr?.by_severity ?? [];
 
   return (
     <div className="space-y-6">
@@ -53,7 +56,7 @@ export default function AnalyticsPage() {
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3 md:gap-4">
         {[
           { label: "Compliance Rate", value: `${compliance}%`, icon: CheckCircle, color: compliance >= 80 ? "text-green-400" : "text-red-400", bg: compliance >= 80 ? "bg-green-500/10 border-green-500/20" : "bg-red-500/10 border-red-500/20" },
-          { label: "Avg MTTR", value: summary?.avg_mttr_minutes ? `${summary.avg_mttr_minutes}m` : "—", icon: BarChart3, color: "text-blue-400", bg: "bg-blue-500/10 border-blue-500/20" },
+          { label: "Avg MTTR", value: summary?.avg_mttr_minutes ? `${summary.avg_mttr_minutes}m` : "-", icon: BarChart3, color: "text-blue-400", bg: "bg-blue-500/10 border-blue-500/20" },
           { label: "SLA Met", value: sla?.overall?.met ?? 0, icon: CheckCircle, color: "text-green-400", bg: "bg-green-500/10 border-green-500/20" },
           { label: "SLA Missed", value: sla?.overall?.missed ?? 0, icon: XCircle, color: "text-red-400", bg: "bg-red-500/10 border-red-500/20" },
         ].map(card => (
@@ -91,11 +94,11 @@ export default function AnalyticsPage() {
       </div>
 
       {/* MTTR by Severity */}
-      {mttr?.by_severity?.length > 0 && (
+      {mttrBySeverity.length > 0 && (
         <div className="bg-slate-800/40 border border-slate-700/50 rounded-xl p-5">
           <h2 className="text-sm font-semibold text-slate-300 mb-4">MTTR by Severity</h2>
           <div className="space-y-3">
-            {mttr.by_severity.map((s: any) => (
+            {mttrBySeverity.map((s) => (
               <div key={s.severity} className="flex items-center gap-3">
                 <span className="text-sm font-bold text-slate-300 w-8">{s.severity}</span>
                 <div className="flex-1 h-6 bg-slate-700/40 rounded-full overflow-hidden">
@@ -148,3 +151,4 @@ export default function AnalyticsPage() {
     </div>
   );
 }
+

@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
-import { useParams, useNavigate, Link } from "react-router-dom";
-import { ArrowLeft, Clock, CheckCircle, AlertTriangle, Save, Trash2, TrendingUp, Bell, BellOff, Mail, X, Send, FileText, RefreshCw, CheckCircle2 } from "lucide-react";
+import { useParams, useNavigate } from "react-router-dom";
+import { ArrowLeft, Clock, CheckCircle, AlertTriangle, Save, Trash2, TrendingUp, Bell, BellOff, Mail } from "lucide-react";
+import { apiUrl } from "@/lib/api";
 
 interface Incident {
-  id: number;
+  id: string;
   date: string;
   description: string;
   severity: string;
@@ -58,10 +59,11 @@ export default function IncidentDetailPage() {
   const [editStatus, setEditStatus] = useState("");
   const [notifying, setNotifying] = useState(false);
   const [notifySuccess, setNotifySuccess] = useState(false);
+  const [notifyError, setNotifyError] = useState("");
 
   useEffect(() => {
     if (!id) return;
-    fetch(`/api/incidents/${id}`)
+    fetch(apiUrl(`/api/incidents/${id}`))
       .then(r => r.json())
       .then(d => {
         setIncident(d.incident);
@@ -75,7 +77,7 @@ export default function IncidentDetailPage() {
   async function handleSave() {
     if (!incident) return;
     setSaving(true);
-    await fetch(`/api/incidents/${incident.id}`, {
+    await fetch(apiUrl(`/api/incidents/${incident.id}`), {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -85,7 +87,7 @@ export default function IncidentDetailPage() {
       }),
     });
     // Refresh
-    const r = await fetch(`/api/incidents/${incident.id}`);
+    const r = await fetch(apiUrl(`/api/incidents/${incident.id}`));
     const d = await r.json();
     setIncident(d.incident);
     setEditStatus(d.incident?.status || "");
@@ -95,12 +97,12 @@ export default function IncidentDetailPage() {
   async function handleEscalate() {
     if (!incident) return;
     setEscalating(true);
-    await fetch(`/api/incidents/${incident.id}/escalate`, {
+    await fetch(apiUrl(`/api/incidents/${incident.id}/escalate`), {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ note: escalationNote || "Escalated to CTO" }),
     });
-    const r = await fetch(`/api/incidents/${incident.id}`);
+    const r = await fetch(apiUrl(`/api/incidents/${incident.id}`));
     const d = await r.json();
     setIncident(d.incident);
     setEditStatus("escalated");
@@ -112,19 +114,19 @@ export default function IncidentDetailPage() {
     if (!incident) return;
     if (!confirm(`Delete incident "${incident.description}"? This cannot be undone.`)) return;
     setDeleting(true);
-    await fetch(`/api/incidents/${incident.id}`, { method: "DELETE" });
+    await fetch(apiUrl(`/api/incidents/${incident.id}`), { method: "DELETE" });
     navigate("/incidents");
   }
 
   async function handleToggleClientNotified() {
     if (!incident) return;
     const newVal = incident.client_notified ? 0 : 1;
-    await fetch(`/api/incidents/${incident.id}`, {
+    await fetch(apiUrl(`/api/incidents/${incident.id}`), {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ client_notified: newVal }),
     });
-    const r = await fetch(`/api/incidents/${incident.id}`);
+    const r = await fetch(apiUrl(`/api/incidents/${incident.id}`));
     const d = await r.json();
     setIncident(d.incident);
   }
@@ -133,17 +135,24 @@ export default function IncidentDetailPage() {
     if (!incident) return;
     setNotifying(true);
     setNotifySuccess(false);
+    setNotifyError("");
     try {
-      await fetch(`/api/incidents/${incident.id}/notify`, {
+      const response = await fetch(apiUrl(`/api/incidents/${incident.id}/notify`), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({}),
       });
-      const r = await fetch(`/api/incidents/${incident.id}`);
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        throw new Error(payload?.error || payload?.detail || "Failed to notify client");
+      }
+      const r = await fetch(apiUrl(`/api/incidents/${incident.id}`));
       const d = await r.json();
       setIncident(d.incident);
       setNotifySuccess(true);
       setTimeout(() => setNotifySuccess(false), 3000);
+    } catch (error) {
+      setNotifyError(error instanceof Error ? error.message : "Failed to notify client");
     } finally {
       setNotifying(false);
     }
@@ -172,7 +181,7 @@ export default function IncidentDetailPage() {
             <div>
               <h1 className="text-lg font-bold text-white">{incident.description}</h1>
               <p className="text-sm text-slate-400 mt-1">
-                {incident.date} · {incident.module || "No module"} · {incident.owner || "Unassigned"}
+                {incident.date} - {incident.module || "No module"} - {incident.owner || "Unassigned"}
               </p>
             </div>
           </div>
@@ -270,8 +279,8 @@ export default function IncidentDetailPage() {
       {/* Metrics */}
       <div className="grid grid-cols-3 gap-4">
         {[
-          { label: "Response Time", value: incident.response_time > 0 ? `${incident.response_time}m` : "—", icon: Clock },
-          { label: "Resolution Time", value: incident.resolution_time > 0 ? `${incident.resolution_time}m` : "—", icon: Clock },
+          { label: "Response Time", value: incident.response_time > 0 ? `${incident.response_time}m` : "-", icon: Clock },
+          { label: "Resolution Time", value: incident.resolution_time > 0 ? `${incident.resolution_time}m` : "-", icon: Clock },
           { label: "Status", value: incident.status, icon: CheckCircle },
         ].map(metric => (
           <div key={metric.label} className="bg-slate-800/40 border border-slate-700/50 rounded-xl p-4">
@@ -327,6 +336,15 @@ export default function IncidentDetailPage() {
 
       {/* Actions */}
       <div className="bg-slate-800/40 border border-slate-700/50 rounded-xl p-5">
+        {(notifySuccess || notifyError) && (
+          <div className={`mb-4 rounded-lg border px-3 py-2 text-sm ${
+            notifySuccess
+              ? "border-green-500/30 bg-green-500/10 text-green-300"
+              : "border-amber-500/30 bg-amber-500/10 text-amber-300"
+          }`}>
+            {notifySuccess ? "Client notification sent successfully." : notifyError}
+          </div>
+        )}
         <div className="flex items-center justify-between gap-3">
           <button
             onClick={handleDelete}
@@ -365,3 +383,4 @@ export default function IncidentDetailPage() {
     </div>
   );
 }
+

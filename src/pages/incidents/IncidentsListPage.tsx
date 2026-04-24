@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
-import { Link, useSearchParams, useNavigate } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { Plus, Search, Download, Trash2, AlertTriangle } from "lucide-react";
+import { apiUrl } from "@/lib/api";
 
 interface Incident {
-  id: number;
+  id: string;
   date: string;
   description: string;
   severity: string;
@@ -78,9 +79,8 @@ export default function IncidentsListPage() {
   const [incidents, setIncidents] = useState<Incident[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchParams, setSearchParams] = useSearchParams();
-  const [confirmDelete, setConfirmDelete] = useState<number | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
-  const navigate = useNavigate();
   const statusFilter = searchParams.get("status") || "";
 
   useEffect(() => {
@@ -89,15 +89,15 @@ export default function IncidentsListPage() {
 
   function fetchIncidents() {
     setLoading(true);
-    fetch("/api/incidents")
+    fetch(apiUrl("/api/incidents"))
       .then(r => r.json())
       .then(d => { setIncidents(d.incidents || []); setLoading(false); })
       .catch(() => setLoading(false));
   }
 
-  async function handleDelete(id: number) {
+  async function handleDelete(id: string) {
     setDeleting(true);
-    await fetch(`/api/incidents/${id}`, { method: "DELETE" });
+    await fetch(apiUrl(`/api/incidents/${id}`), { method: "DELETE" });
     setDeleting(false);
     setConfirmDelete(null);
     fetchIncidents();
@@ -116,7 +116,7 @@ export default function IncidentsListPage() {
         <h1 className="text-2xl font-bold text-white">Incidents</h1>
         <div className="flex items-center gap-2">
           <a
-            href="/api/incidents/export"
+            href={apiUrl("/api/incidents/export")}
             className="flex items-center gap-2 px-3 py-2 bg-slate-700 hover:bg-slate-600 text-slate-200 rounded-lg text-sm font-medium transition-colors"
           >
             <Download className="w-4 h-4" />
@@ -152,7 +152,7 @@ export default function IncidentsListPage() {
             to="/incidents?status=open"
             className="text-xs text-red-400 hover:text-red-300 font-medium shrink-0"
           >
-            View →
+            {"View ->"}
           </Link>
         </div>
       )}
@@ -221,8 +221,8 @@ export default function IncidentsListPage() {
                         {incident.description}
                       </Link>
                     </td>
-                    <td className="px-3 py-3 text-sm text-slate-400 hidden sm:table-cell">{incident.module || "—"}</td>
-                    <td className="px-3 py-3 text-sm text-slate-400 hidden md:table-cell">{incident.owner || "—"}</td>
+                    <td className="px-3 py-3 text-sm text-slate-400 hidden sm:table-cell">{incident.module || "-"}</td>
+                    <td className="px-3 py-3 text-sm text-slate-400 hidden md:table-cell">{incident.owner || "-"}</td>
                     <td className="px-3 py-3 text-sm text-slate-400 hidden sm:table-cell">{incident.date}</td>
                     <td className="px-3 py-3">
                       <span className={`text-xs px-2 py-0.5 rounded-full border ${STATUS_COLORS[incident.status] || STATUS_COLORS.open}`}>
@@ -270,3 +270,4 @@ export default function IncidentsListPage() {
     </div>
   );
 }
+

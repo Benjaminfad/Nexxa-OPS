@@ -3,7 +3,7 @@ import { BookOpen, AlertTriangle, Clock, ArrowUpCircle, Users, FileText, CheckCi
 
 const PLAYBOOK = {
   P1: {
-    label: "P1 — Critical",
+    label: "P1 - Critical",
     color: "bg-red-600/20 border-red-500/40 text-red-300",
     badge: "bg-red-600 text-red-100",
     description: "Platform is down or a core feature is completely unavailable for all users. Revenue impact is immediate.",
@@ -11,15 +11,15 @@ const PLAYBOOK = {
     resolutionTime: "2 hours",
     examples: [
       "API returning 500 for all requests",
-      "Database unreachable — all users locked out",
-      "Payment gateway failure — no transactions processing",
-      "Auth service down — no user login possible",
+      "Database unreachable - all users locked out",
+      "Payment gateway failure - no transactions processing",
+      "Auth service down - no user login possible",
     ],
     communication: "Notify CTO immediately. Update stakeholders every 30 minutes. No silence allowed.",
-    escalation: "CTO → CEO if not resolved within 1 hour.",
+    escalation: "CTO -> CEO if not resolved within 1 hour.",
   },
   P2: {
-    label: "P2 — High",
+    label: "P2 - High",
     color: "bg-amber-600/20 border-amber-500/40 text-amber-300",
     badge: "bg-amber-600 text-amber-100",
     description: "A major feature is degraded or unavailable for a significant portion of users. Workaround may exist.",
@@ -35,7 +35,7 @@ const PLAYBOOK = {
     escalation: "CTO if not resolved within 4 hours.",
   },
   P3: {
-    label: "P3 — Medium",
+    label: "P3 - Medium",
     color: "bg-yellow-600/20 border-yellow-500/40 text-yellow-200",
     badge: "bg-yellow-600/80 text-yellow-100",
     description: "Partial degradation affecting a subset of users or a non-critical feature. Moderate business impact.",
@@ -51,7 +51,7 @@ const PLAYBOOK = {
     escalation: "CTO if not resolved within 24 hours.",
   },
   P4: {
-    label: "P4 — Low",
+    label: "P4 - Low",
     color: "bg-green-600/20 border-green-500/40 text-green-200",
     badge: "bg-green-600/80 text-green-100",
     description: "Minor issue with minimal impact. Cosmetic or rare edge case. Does not block users.",
@@ -99,7 +99,7 @@ export default function PlaybookPage() {
               <div className="flex items-start justify-between gap-4 mb-4">
                 <div className="flex items-center gap-3">
                   <span className={`text-sm font-bold px-2 py-1 rounded ${item.badge}`}>{sev}</span>
-                  <h2 className="text-lg font-bold text-white">{item.label.split("—")[1]?.trim()}</h2>
+                  <h2 className="text-lg font-bold text-white">{item.label.split("-")[1]?.trim()}</h2>
                 </div>
                 <div className="flex items-center gap-4 text-xs text-slate-300">
                   <div className="flex items-center gap-1">
@@ -125,7 +125,7 @@ export default function PlaybookPage() {
                   <ul className="space-y-1.5">
                     {item.examples.map((ex, i) => (
                       <li key={i} className="text-xs text-slate-300 flex items-start gap-2">
-                        <span className="text-slate-500 shrink-0">•</span>
+                        <span className="text-slate-500 shrink-0">-</span>
                         {ex}
                       </li>
                     ))}
@@ -164,7 +164,7 @@ export default function PlaybookPage() {
               title: "During an Incident",
               icon: AlertTriangle,
               items: [
-                "Fix first, optimise second — code elegance comes after resolution",
+                "Fix first, optimise second - code elegance comes after resolution",
                 "Update the incident dashboard every 2 hours minimum",
                 "Notify the CTO if SLA is at risk before it breaches",
                 "Log all actions taken in the incident notes",
@@ -189,7 +189,7 @@ export default function PlaybookPage() {
               <ul className="space-y-1.5">
                 {section.items.map((item, i) => (
                   <li key={i} className="text-xs text-slate-400 flex items-start gap-2">
-                    <span className="text-blue-400 shrink-0">→</span>
+                    <span className="text-blue-400 shrink-0">{"->"}</span>
                     {item}
                   </li>
                 ))}
@@ -201,3 +201,4 @@ export default function PlaybookPage() {
     </div>
   );
 }
+

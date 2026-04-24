@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { ArrowLeft, AlertTriangle } from "lucide-react";
+import { apiUrl } from "@/lib/api";
 
 export default function NewIncidentPage() {
   const navigate = useNavigate();
@@ -21,7 +22,7 @@ export default function NewIncidentPage() {
     setLoading(true);
     setError("");
     try {
-      const res = await fetch("/api/incidents", {
+      const res = await fetch(apiUrl("/api/incidents"), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(form),
@@ -74,10 +75,10 @@ export default function NewIncidentPage() {
                 onChange={e => setForm({ ...form, severity: e.target.value })}
                 className="w-full px-3 py-2 bg-slate-900/60 border border-slate-700/50 rounded-lg text-sm text-slate-200 focus:outline-none focus:border-blue-500/50"
               >
-                <option value="P1">P1 — Critical</option>
-                <option value="P2">P2 — High</option>
-                <option value="P3">P3 — Medium</option>
-                <option value="P4">P4 — Low</option>
+                <option value="P1">P1 - Critical</option>
+                <option value="P2">P2 - High</option>
+                <option value="P3">P3 - Medium</option>
+                <option value="P4">P4 - Low</option>
               </select>
             </div>
           </div>
@@ -148,3 +149,4 @@ export default function NewIncidentPage() {
     </div>
   );
 }
+

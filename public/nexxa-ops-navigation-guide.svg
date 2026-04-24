@@ -1,0 +1,157 @@
+<svg width="1600" height="1200" viewBox="0 0 1600 1200" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <rect width="1600" height="1200" fill="#020617"/>
+  <rect x="40" y="40" width="1520" height="1120" rx="32" fill="url(#bgGlow)" stroke="#1E293B" stroke-width="2"/>
+
+  <text x="90" y="120" fill="#F8FAFC" font-family="Arial, Helvetica, sans-serif" font-size="44" font-weight="700">
+    Nexxa Ops Navigation Guide
+  </text>
+  <text x="90" y="162" fill="#94A3B8" font-family="Arial, Helvetica, sans-serif" font-size="22">
+    How the incident dashboard is meant to be used from first glance to follow-up
+  </text>
+
+  <rect x="90" y="220" width="1420" height="110" rx="24" fill="#0F172A" stroke="#1E40AF" stroke-width="2"/>
+  <rect x="120" y="252" width="46" height="46" rx="12" fill="#2563EB"/>
+  <text x="135" y="282" fill="#FFFFFF" font-family="Arial, Helvetica, sans-serif" font-size="24" font-weight="700">N</text>
+  <text x="190" y="272" fill="#E2E8F0" font-family="Arial, Helvetica, sans-serif" font-size="26" font-weight="700">
+    Top Navigation
+  </text>
+  <text x="190" y="305" fill="#94A3B8" font-family="Arial, Helvetica, sans-serif" font-size="20">
+    Dashboard | Incidents | Analytics | Playbook
+  </text>
+
+  <rect x="90" y="390" width="320" height="260" rx="28" fill="#111827" stroke="#334155" stroke-width="2"/>
+  <rect x="118" y="420" width="92" height="30" rx="15" fill="#1D4ED8"/>
+  <text x="141" y="441" fill="#DBEAFE" font-family="Arial, Helvetica, sans-serif" font-size="16" font-weight="700">START</text>
+  <text x="120" y="490" fill="#F8FAFC" font-family="Arial, Helvetica, sans-serif" font-size="30" font-weight="700">Dashboard</text>
+  <text x="120" y="525" fill="#94A3B8" font-family="Arial, Helvetica, sans-serif" font-size="18">
+    Quick overview of open incidents,
+  </text>
+  <text x="120" y="552" fill="#94A3B8" font-family="Arial, Helvetica, sans-serif" font-size="18">
+    resolved work, MTTR and SLA.
+  </text>
+  <text x="120" y="596" fill="#E2E8F0" font-family="Arial, Helvetica, sans-serif" font-size="18">
+    Best for:
+  </text>
+  <text x="120" y="624" fill="#CBD5E1" font-family="Arial, Helvetica, sans-serif" font-size="17">
+    • Seeing what needs attention first
+  </text>
+  <text x="120" y="648" fill="#CBD5E1" font-family="Arial, Helvetica, sans-serif" font-size="17">
+    • Jumping to a filtered incident list
+  </text>
+
+  <rect x="470" y="390" width="320" height="260" rx="28" fill="#111827" stroke="#475569" stroke-width="2"/>
+  <rect x="498" y="420" width="128" height="30" rx="15" fill="#B45309"/>
+  <text x="518" y="441" fill="#FEF3C7" font-family="Arial, Helvetica, sans-serif" font-size="16" font-weight="700">PRIMARY FLOW</text>
+  <text x="500" y="490" fill="#F8FAFC" font-family="Arial, Helvetica, sans-serif" font-size="30" font-weight="700">Incidents List</text>
+  <text x="500" y="525" fill="#94A3B8" font-family="Arial, Helvetica, sans-serif" font-size="18">
+    Table of every incident with
+  </text>
+  <text x="500" y="552" fill="#94A3B8" font-family="Arial, Helvetica, sans-serif" font-size="18">
+    status filters, CSV export and
+  </text>
+  <text x="500" y="579" fill="#94A3B8" font-family="Arial, Helvetica, sans-serif" font-size="18">
+    SLA risk warnings.
+  </text>
+  <text x="500" y="624" fill="#CBD5E1" font-family="Arial, Helvetica, sans-serif" font-size="17">
+    • Open any row for details
+  </text>
+  <text x="500" y="648" fill="#CBD5E1" font-family="Arial, Helvetica, sans-serif" font-size="17">
+    • Create a new incident from here
+  </text>
+
+  <rect x="850" y="390" width="320" height="260" rx="28" fill="#111827" stroke="#475569" stroke-width="2"/>
+  <rect x="878" y="420" width="118" height="30" rx="15" fill="#DC2626"/>
+  <text x="902" y="441" fill="#FEE2E2" font-family="Arial, Helvetica, sans-serif" font-size="16" font-weight="700">ACTION PAGE</text>
+  <text x="880" y="490" fill="#F8FAFC" font-family="Arial, Helvetica, sans-serif" font-size="30" font-weight="700">Incident Detail</text>
+  <text x="880" y="525" fill="#94A3B8" font-family="Arial, Helvetica, sans-serif" font-size="18">
+    Where work happens:
+  </text>
+  <text x="880" y="552" fill="#CBD5E1" font-family="Arial, Helvetica, sans-serif" font-size="17">
+    • update notes and status
+  </text>
+  <text x="880" y="576" fill="#CBD5E1" font-family="Arial, Helvetica, sans-serif" font-size="17">
+    • escalate to CTO
+  </text>
+  <text x="880" y="600" fill="#CBD5E1" font-family="Arial, Helvetica, sans-serif" font-size="17">
+    • notify client by email
+  </text>
+  <text x="880" y="624" fill="#CBD5E1" font-family="Arial, Helvetica, sans-serif" font-size="17">
+    • mark resolved or delete
+  </text>
+
+  <rect x="1230" y="390" width="280" height="260" rx="28" fill="#111827" stroke="#475569" stroke-width="2"/>
+  <rect x="1258" y="420" width="112" height="30" rx="15" fill="#047857"/>
+  <text x="1280" y="441" fill="#D1FAE5" font-family="Arial, Helvetica, sans-serif" font-size="16" font-weight="700">CREATE NEW</text>
+  <text x="1260" y="490" fill="#F8FAFC" font-family="Arial, Helvetica, sans-serif" font-size="30" font-weight="700">New Incident</text>
+  <text x="1260" y="525" fill="#94A3B8" font-family="Arial, Helvetica, sans-serif" font-size="18">
+    Log date, severity, system,
+  </text>
+  <text x="1260" y="552" fill="#94A3B8" font-family="Arial, Helvetica, sans-serif" font-size="18">
+    owner and business impact.
+  </text>
+  <text x="1260" y="596" fill="#CBD5E1" font-family="Arial, Helvetica, sans-serif" font-size="17">
+    Creates the record,
+  </text>
+  <text x="1260" y="620" fill="#CBD5E1" font-family="Arial, Helvetica, sans-serif" font-size="17">
+    then sends you to detail view.
+  </text>
+
+  <rect x="240" y="760" width="420" height="260" rx="28" fill="#111827" stroke="#475569" stroke-width="2"/>
+  <rect x="268" y="790" width="112" height="30" rx="15" fill="#1D4ED8"/>
+  <text x="288" y="811" fill="#DBEAFE" font-family="Arial, Helvetica, sans-serif" font-size="16" font-weight="700">LOOK BACK</text>
+  <text x="270" y="860" fill="#F8FAFC" font-family="Arial, Helvetica, sans-serif" font-size="30" font-weight="700">Analytics</text>
+  <text x="270" y="895" fill="#94A3B8" font-family="Arial, Helvetica, sans-serif" font-size="18">
+    Review MTTR trends, SLA
+  </text>
+  <text x="270" y="922" fill="#94A3B8" font-family="Arial, Helvetica, sans-serif" font-size="18">
+    compliance and severity
+  </text>
+  <text x="270" y="949" fill="#94A3B8" font-family="Arial, Helvetica, sans-serif" font-size="18">
+    performance over time.
+  </text>
+  <text x="270" y="992" fill="#CBD5E1" font-family="Arial, Helvetica, sans-serif" font-size="17">
+    Use after incidents are being closed.
+  </text>
+
+  <rect x="760" y="760" width="520" height="260" rx="28" fill="#111827" stroke="#475569" stroke-width="2"/>
+  <rect x="788" y="790" width="126" height="30" rx="15" fill="#7C3AED"/>
+  <text x="811" y="811" fill="#EDE9FE" font-family="Arial, Helvetica, sans-serif" font-size="16" font-weight="700">RULES PAGE</text>
+  <text x="790" y="860" fill="#F8FAFC" font-family="Arial, Helvetica, sans-serif" font-size="30" font-weight="700">Playbook</text>
+  <text x="790" y="895" fill="#94A3B8" font-family="Arial, Helvetica, sans-serif" font-size="18">
+    Reference page for deciding severity and knowing
+  </text>
+  <text x="790" y="922" fill="#94A3B8" font-family="Arial, Helvetica, sans-serif" font-size="18">
+    response time, resolution targets, communication
+  </text>
+  <text x="790" y="949" fill="#94A3B8" font-family="Arial, Helvetica, sans-serif" font-size="18">
+    expectations and escalation path.
+  </text>
+  <text x="790" y="992" fill="#CBD5E1" font-family="Arial, Helvetica, sans-serif" font-size="17">
+    Best place to check "What counts as P1 vs P3?"
+  </text>
+
+  <path d="M410 520H470" stroke="#60A5FA" stroke-width="6" stroke-linecap="round"/>
+  <path d="M790 520H850" stroke="#F59E0B" stroke-width="6" stroke-linecap="round"/>
+  <path d="M1170 520H1230" stroke="#F87171" stroke-width="6" stroke-linecap="round"/>
+  <path d="M1010 650V760" stroke="#94A3B8" stroke-width="6" stroke-linecap="round"/>
+  <path d="M410 650C410 715 450 730 520 730H760" stroke="#94A3B8" stroke-width="6" stroke-linecap="round"/>
+
+  <circle cx="440" cy="520" r="7" fill="#60A5FA"/>
+  <circle cx="820" cy="520" r="7" fill="#F59E0B"/>
+  <circle cx="1200" cy="520" r="7" fill="#F87171"/>
+
+  <rect x="90" y="1065" width="1420" height="60" rx="18" fill="#0F172A" stroke="#1E293B" stroke-width="2"/>
+  <text x="120" y="1103" fill="#CBD5E1" font-family="Arial, Helvetica, sans-serif" font-size="20">
+    Typical path: Dashboard → Incidents → Incident Detail → Resolve / Escalate / Notify → Analytics. 
+  </text>
+  <text x="1125" y="1103" fill="#93C5FD" font-family="Arial, Helvetica, sans-serif" font-size="20" font-weight="700">
+    Playbook supports every step.
+  </text>
+
+  <defs>
+    <radialGradient id="bgGlow" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(800 240) rotate(90) scale(980 1200)">
+      <stop stop-color="#0F172A"/>
+      <stop offset="1" stop-color="#020617"/>
+    </radialGradient>
+  </defs>
+</svg>
