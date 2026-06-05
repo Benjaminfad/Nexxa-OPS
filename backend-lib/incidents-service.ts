@@ -6,6 +6,7 @@ export type Incident = {
   id: number;
   date: string;
   description: string;
+  category: string;
   severity: string;
   module: string;
   impact: string;
@@ -43,6 +44,16 @@ function checkSla(severity: string, resolutionTime: number) {
   return "at_risk";
 }
 
+function normalizeCategory(category: string) {
+  return category === "request" ? "request" : "issue";
+}
+
+function isWithinDateRange(incident: Incident, startDate?: string, endDate?: string) {
+  if (startDate && incident.date < startDate) return false;
+  if (endDate && incident.date > endDate) return false;
+  return true;
+}
+
 export function parseIncident(row: IncidentRow): Incident {
   const liveElapsed = minutesSince(row.created_at || "");
   const isResolved = row.status === "resolved";
@@ -51,6 +62,7 @@ export function parseIncident(row: IncidentRow): Incident {
     id: row.id,
     date: row.date || "",
     description: row.description || "",
+    category: normalizeCategory(row.category || "issue"),
     severity: row.severity || "P3",
     module: row.module || "",
     impact: row.impact || "",
@@ -75,6 +87,7 @@ export function initDb() {
       id           INTEGER PRIMARY KEY AUTOINCREMENT,
       date         TEXT,
       description  TEXT,
+      category     TEXT DEFAULT 'issue',
       severity     TEXT,
       module       TEXT,
       impact       TEXT,
@@ -91,6 +104,10 @@ export function initDb() {
       resolved_at      TEXT DEFAULT ''
     )
   `);
+  const columns = db.query("PRAGMA table_info(incidents)").all() as { name: string }[];
+  if (!columns.some((column) => column.name === "category")) {
+    db.run("ALTER TABLE incidents ADD COLUMN category TEXT DEFAULT 'issue'");
+  }
   db.close();
 }
 
@@ -115,12 +132,13 @@ export function createIncident(body: Record<string, any>) {
   const db = getDb();
   const now = new Date().toISOString().split("T")[0];
   const stmt = db.prepare(`
-    INSERT INTO incidents (date, description, severity, module, impact, owner, status, created_at)
-    VALUES (?, ?, ?, ?, ?, ?, 'open', datetime('now'))
+    INSERT INTO incidents (date, description, category, severity, module, impact, owner, status, created_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, 'open', datetime('now'))
   `);
   const result = stmt.run(
     body.date || now,
     body.description || "",
+    normalizeCategory(body.category || "issue"),
     body.severity || "P3",
     body.module || "",
     body.impact || "",
@@ -188,13 +206,14 @@ export function updateIncident(id: string, body: Record<string, any>) {
 
   db.prepare(`
     UPDATE incidents SET
-      description = ?, severity = ?, module = ?, impact = ?, owner = ?,
+      description = ?, category = ?, severity = ?, module = ?, impact = ?, owner = ?,
       response_time = ?, resolution_time = ?, sla_met = ?,
       status = ?, notes = ?, escalation_summary = ?,
       resolved_at = ?, last_escalation = ?, client_notified = ?
     WHERE id = ?
   `).run(
     body.description ?? existing.description,
+    normalizeCategory(body.category ?? existing.category ?? "issue"),
     body.severity ?? existing.severity,
     body.module ?? existing.module,
     body.impact ?? existing.impact,
@@ -222,8 +241,8 @@ export function deleteIncident(id: string) {
   db.close();
 }
 
-export function getSummaryAnalytics() {
-  const incidents = listIncidents(0);
+export function getSummaryAnalytics(startDate?: string, endDate?: string) {
+  const incidents = listIncidents(0).filter((incident) => isWithinDateRange(incident, startDate, endDate));
   const total = incidents.length;
   const open = incidents.filter((incident) => incident.status === "open").length;
   const resolved = incidents.filter((incident) => incident.status === "resolved").length;
@@ -252,10 +271,15 @@ export function getSummaryAnalytics() {
 
   const today = new Date().toISOString().split("T")[0];
   const createdToday = incidents.filter((incident) => incident.date === today).length;
+  const resolvedToday = incidents.filter((incident) =>
+    incident.status === "resolved" &&
+    (incident.resolved_at ? incident.resolved_at.startsWith(today) : incident.date === today)
+  ).length;
 
   const recentActivity = incidents.slice(0, 5).map((incident) => ({
     id: incident.id,
     description: incident.description,
+    category: incident.category,
     severity: incident.severity,
     status: incident.status,
     date: incident.date,
@@ -265,6 +289,7 @@ export function getSummaryAnalytics() {
     total,
     open,
     resolved,
+    resolved_today: resolvedToday,
     escalated,
     sla_met: { met: slaMet, missed: slaMissed, at_risk: slaAtRisk },
     severity_counts: severityCounts,
@@ -274,21 +299,19 @@ export function getSummaryAnalytics() {
   };
 }
 
-export function getMttrAnalytics(days: number) {
-  const db = getDb();
-  const since = new Date(Date.now() - days * 86400000).toISOString().split("T")[0];
-  const rows = db.query(`
-    SELECT id, date, severity, resolution_time, status
-    FROM incidents
-    WHERE status = 'resolved' AND resolution_time > 0 AND date >= ?
-    ORDER BY date ASC
-  `).all(since) as IncidentRow[];
-  db.close();
+export function getMttrAnalytics(days: number, startDate?: string, endDate?: string) {
+  const since = startDate || new Date(Date.now() - days * 86400000).toISOString().split("T")[0];
+  const incidents = listIncidents(0).filter((incident) =>
+    incident.status === "resolved" &&
+    incident.resolution_time > 0 &&
+    incident.date >= since &&
+    (!endDate || incident.date <= endDate)
+  );
 
   const byDay: Record<string, number[]> = {};
-  rows.forEach((row) => {
-    if (!byDay[row.date]) byDay[row.date] = [];
-    byDay[row.date].push(row.resolution_time);
+  incidents.forEach((incident) => {
+    if (!byDay[incident.date]) byDay[incident.date] = [];
+    byDay[incident.date].push(incident.resolution_time);
   });
 
   const trend = Object.entries(byDay).map(([date, times]) => ({
@@ -298,10 +321,10 @@ export function getMttrAnalytics(days: number) {
   }));
 
   const bySeverity: Record<string, { count: number; total: number }> = {};
-  rows.forEach((row) => {
-    if (!bySeverity[row.severity]) bySeverity[row.severity] = { count: 0, total: 0 };
-    bySeverity[row.severity].count++;
-    bySeverity[row.severity].total += row.resolution_time;
+  incidents.forEach((incident) => {
+    if (!bySeverity[incident.severity]) bySeverity[incident.severity] = { count: 0, total: 0 };
+    bySeverity[incident.severity].count++;
+    bySeverity[incident.severity].total += incident.resolution_time;
   });
 
   return {
@@ -314,8 +337,8 @@ export function getMttrAnalytics(days: number) {
   };
 }
 
-export function getSlaAnalytics() {
-  const incidents = listIncidents(100);
+export function getSlaAnalytics(startDate?: string, endDate?: string) {
+  const incidents = listIncidents(0).filter((incident) => isWithinDateRange(incident, startDate, endDate));
   const total = incidents.length;
   const met = incidents.filter((incident) => incident.sla_met === "met").length;
   const missed = incidents.filter((incident) => incident.sla_met === "missed").length;
@@ -355,6 +378,7 @@ export function exportIncidentsCsv() {
     "ID",
     "Date",
     "Description",
+    "Category",
     "Severity",
     "Module",
     "Impact",
@@ -374,6 +398,7 @@ export function exportIncidentsCsv() {
       incident.id,
       incident.date,
       incident.description,
+      incident.category,
       incident.severity,
       incident.module,
       incident.impact,

@@ -62,16 +62,16 @@ app.delete("/api/incidents/:id", (c) => {
 });
 
 app.get("/api/analytics/summary", (c) => {
-  return c.json(getSummaryAnalytics());
+  return c.json(getSummaryAnalytics(c.req.query("start"), c.req.query("end")));
 });
 
 app.get("/api/analytics/mttr", (c) => {
   const days = parseInt(c.req.query("days") || "30", 10);
-  return c.json(getMttrAnalytics(days));
+  return c.json(getMttrAnalytics(days, c.req.query("start"), c.req.query("end")));
 });
 
 app.get("/api/analytics/sla", (c) => {
-  return c.json(getSlaAnalytics());
+  return c.json(getSlaAnalytics(c.req.query("start"), c.req.query("end")));
 });
 
 app.get("/api/incidents/export", (c) => {
@@ -92,9 +92,9 @@ app.post("/api/incidents/:id/notify", async (c) => {
 
   const body = await c.req.json().catch(() => ({}));
   const toEmail = body.to || "fadipemoyinoluwa2016@gmail.com";
-  const subject = body.subject || `Incident Update: ${incident.severity} - ${incident.description}`;
+  const subject = body.subject || `Incident Update: ${incident.category} ${incident.severity} - ${incident.description}`;
   const message = body.message ||
-    `Incident ${incident.severity} (${incident.module || "No module"}) has been logged and is being worked on. Owner: ${incident.owner || "Unassigned"}. Status: ${incident.status}.`;
+    `${incident.category === "request" ? "Request" : "Issue"} ${incident.severity} (${incident.module || "No module"}) has been logged and is being worked on. Owner: ${incident.owner || "Unassigned"}. Status: ${incident.status}.`;
   const htmlBody = `<p>${message.replace(/\n/g, "<br>")}</p><p style="color:#64748b;font-size:12px">Nexxa Ops - Incident #${incident.id}</p>`;
 
   try {

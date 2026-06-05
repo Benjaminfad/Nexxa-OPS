@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
-import { BarChart3, CheckCircle, XCircle } from "lucide-react";
+import { BarChart3, CheckCircle, RotateCcw, XCircle } from "lucide-react";
 import { apiUrl } from "@/lib/api";
+import { formatDuration } from "@/lib/time";
 
 interface Summary {
   total: number;
@@ -23,19 +24,26 @@ export default function AnalyticsPage() {
   const [mttr, setMttr] = useState<MttrData | null>(null);
   const [sla, setSla] = useState<SlaData | null>(null);
   const [loading, setLoading] = useState(true);
+  const [startDate, setStartDate] = useState("");
+  const [endDate, setEndDate] = useState("");
 
   useEffect(() => {
+    const params = new URLSearchParams();
+    if (startDate) params.set("start", startDate);
+    if (endDate) params.set("end", endDate);
+    const suffix = params.toString() ? `?${params}` : "";
+    setLoading(true);
     Promise.all([
-      fetch(apiUrl("/api/analytics/summary")).then(r => r.json()),
-      fetch(apiUrl("/api/analytics/mttr")).then(r => r.json()),
-      fetch(apiUrl("/api/analytics/sla")).then(r => r.json()),
+      fetch(apiUrl(`/api/analytics/summary${suffix}`)).then(r => r.json()),
+      fetch(apiUrl(`/api/analytics/mttr${suffix}`)).then(r => r.json()),
+      fetch(apiUrl(`/api/analytics/sla${suffix}`)).then(r => r.json()),
     ]).then(([s, m, sl]) => {
       setSummary(s);
       setMttr(m);
       setSla(sl);
       setLoading(false);
     }).catch(() => setLoading(false));
-  }, []);
+  }, [startDate, endDate]);
 
   if (loading) {
     return <div className="space-y-6"><div className="grid grid-cols-1 lg:grid-cols-2 gap-6">{[...Array(4)].map((_, i) => <div key={i} className="h-48 rounded-xl bg-slate-800/50 animate-pulse" />)}</div></div>;
@@ -47,16 +55,47 @@ export default function AnalyticsPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold text-white">Analytics</h1>
-        <p className="text-slate-400 text-sm mt-1">MTTR trends and SLA compliance</p>
+      <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+        <div>
+          <h1 className="text-2xl font-bold text-white">Analytics</h1>
+          <p className="text-slate-400 text-sm mt-1">MTTR trends and SLA compliance</p>
+        </div>
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
+          <label className="text-xs text-slate-400">
+            Start
+            <input
+              type="date"
+              value={startDate}
+              onChange={(event) => setStartDate(event.target.value)}
+              className="mt-1 w-full rounded-lg border border-slate-700/60 bg-slate-900/70 px-3 py-2 text-sm text-slate-200 outline-none focus:border-blue-500/60"
+            />
+          </label>
+          <label className="text-xs text-slate-400">
+            End
+            <input
+              type="date"
+              value={endDate}
+              onChange={(event) => setEndDate(event.target.value)}
+              className="mt-1 w-full rounded-lg border border-slate-700/60 bg-slate-900/70 px-3 py-2 text-sm text-slate-200 outline-none focus:border-blue-500/60"
+            />
+          </label>
+          {(startDate || endDate) && (
+            <button
+              onClick={() => { setStartDate(""); setEndDate(""); }}
+              className="inline-flex items-center justify-center gap-2 rounded-lg border border-slate-700 px-3 py-2 text-sm text-slate-300 hover:bg-slate-800/70"
+            >
+              <RotateCcw className="h-4 w-4" />
+              Clear
+            </button>
+          )}
+        </div>
       </div>
 
       {/* Top Stats */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3 md:gap-4">
         {[
           { label: "Compliance Rate", value: `${compliance}%`, icon: CheckCircle, color: compliance >= 80 ? "text-green-400" : "text-red-400", bg: compliance >= 80 ? "bg-green-500/10 border-green-500/20" : "bg-red-500/10 border-red-500/20" },
-          { label: "Avg MTTR", value: summary?.avg_mttr_minutes ? `${summary.avg_mttr_minutes}m` : "-", icon: BarChart3, color: "text-blue-400", bg: "bg-blue-500/10 border-blue-500/20" },
+          { label: "Avg MTTR", value: formatDuration(summary?.avg_mttr_minutes || 0), icon: BarChart3, color: "text-blue-400", bg: "bg-blue-500/10 border-blue-500/20" },
           { label: "SLA Met", value: sla?.overall?.met ?? 0, icon: CheckCircle, color: "text-green-400", bg: "bg-green-500/10 border-green-500/20" },
           { label: "SLA Missed", value: sla?.overall?.missed ?? 0, icon: XCircle, color: "text-red-400", bg: "bg-red-500/10 border-red-500/20" },
         ].map(card => (
@@ -70,7 +109,9 @@ export default function AnalyticsPage() {
 
       {/* MTTR Trend */}
       <div className="bg-slate-800/40 border border-slate-700/50 rounded-xl p-5">
-        <h2 className="text-sm font-semibold text-slate-300 mb-4">MTTR Trend (30 days)</h2>
+        <h2 className="text-sm font-semibold text-slate-300 mb-4">
+          MTTR Trend {startDate || endDate ? "(selected range)" : "(30 days)"}
+        </h2>
         {!mttr?.trend?.length ? (
           <p className="text-slate-500 text-sm">No resolved incidents yet.</p>
         ) : (
@@ -83,7 +124,7 @@ export default function AnalyticsPage() {
                     className="h-full bg-blue-600 rounded-full flex items-center justify-end px-2"
                     style={{ width: `${Math.max((point.avg_mttr / maxMTTR) * 100, point.count > 0 ? 4 : 0)}%` }}
                   >
-                    {point.avg_mttr > 0 && <span className="text-xs text-white font-medium">{point.avg_mttr}m</span>}
+                    {point.avg_mttr > 0 && <span className="text-xs text-white font-medium">{formatDuration(point.avg_mttr)}</span>}
                   </div>
                 </div>
                 <span className="text-xs text-slate-500 w-6 text-right">{point.count}</span>
@@ -111,7 +152,7 @@ export default function AnalyticsPage() {
                     style={{ width: `${Math.min((s.avg_mttr / 480) * 100, 100)}%` }}
                   />
                 </div>
-                <span className="text-sm text-slate-300 w-20 text-right">{s.avg_mttr}m avg</span>
+                <span className="text-sm text-slate-300 w-24 text-right">{formatDuration(s.avg_mttr)} avg</span>
                 <span className="text-xs text-slate-500 w-6">{s.count}</span>
               </div>
             ))}
