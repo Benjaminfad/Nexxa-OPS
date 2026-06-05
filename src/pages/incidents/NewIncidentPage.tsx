@@ -9,6 +9,7 @@ export default function NewIncidentPage() {
   const [form, setForm] = useState({
     date: new Date().toISOString().split("T")[0],
     description: "",
+    category: "issue",
     severity: "P3",
     module: "",
     impact: "",
@@ -58,7 +59,7 @@ export default function NewIncidentPage() {
             <div className="p-3 bg-red-500/10 border border-red-500/20 rounded-lg text-sm text-red-400">{error}</div>
           )}
 
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
             <div>
               <label className="block text-xs font-medium text-slate-400 mb-1.5">Date</label>
               <input
@@ -67,6 +68,17 @@ export default function NewIncidentPage() {
                 onChange={e => setForm({ ...form, date: e.target.value })}
                 className="w-full px-3 py-2 bg-slate-900/60 border border-slate-700/50 rounded-lg text-sm text-slate-200 focus:outline-none focus:border-blue-500/50"
               />
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-slate-400 mb-1.5">Type *</label>
+              <select
+                value={form.category}
+                onChange={e => setForm({ ...form, category: e.target.value })}
+                className="w-full px-3 py-2 bg-slate-900/60 border border-slate-700/50 rounded-lg text-sm text-slate-200 focus:outline-none focus:border-blue-500/50"
+              >
+                <option value="issue">Issue</option>
+                <option value="request">Request</option>
+              </select>
             </div>
             <div>
               <label className="block text-xs font-medium text-slate-400 mb-1.5">Severity *</label>
@@ -94,7 +106,7 @@ export default function NewIncidentPage() {
             />
           </div>
 
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
               <label className="block text-xs font-medium text-slate-400 mb-1.5">Module / System</label>
               <input

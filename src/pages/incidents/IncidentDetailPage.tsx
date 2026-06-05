@@ -2,11 +2,13 @@ import { useEffect, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { ArrowLeft, Clock, CheckCircle, AlertTriangle, Save, Trash2, TrendingUp, Bell, BellOff, Mail } from "lucide-react";
 import { apiUrl } from "@/lib/api";
+import { formatDuration } from "@/lib/time";
 
 interface Incident {
   id: string;
   date: string;
   description: string;
+  category: string;
   severity: string;
   module: string;
   impact: string;
@@ -57,6 +59,7 @@ export default function IncidentDetailPage() {
   const [notes, setNotes] = useState("");
   const [escalationNote, setEscalationNote] = useState("");
   const [editStatus, setEditStatus] = useState("");
+  const [editCategory, setEditCategory] = useState("issue");
   const [notifying, setNotifying] = useState(false);
   const [notifySuccess, setNotifySuccess] = useState(false);
   const [notifyError, setNotifyError] = useState("");
@@ -69,19 +72,22 @@ export default function IncidentDetailPage() {
         setIncident(d.incident);
         setNotes(d.incident?.notes || "");
         setEditStatus(d.incident?.status || "");
+        setEditCategory(d.incident?.category || "issue");
         setLoading(false);
       })
       .catch(() => setLoading(false));
   }, [id]);
 
-  async function handleSave() {
+  async function handleSave(statusOverride?: string) {
     if (!incident) return;
+    const nextStatus = statusOverride || editStatus;
     setSaving(true);
     await fetch(apiUrl(`/api/incidents/${incident.id}`), {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        status: editStatus,
+        status: nextStatus,
+        category: editCategory,
         notes,
         resolution_time: incident.resolution_time,
       }),
@@ -91,6 +97,7 @@ export default function IncidentDetailPage() {
     const d = await r.json();
     setIncident(d.incident);
     setEditStatus(d.incident?.status || "");
+    setEditCategory(d.incident?.category || "issue");
     setSaving(false);
   }
 
@@ -173,7 +180,7 @@ export default function IncidentDetailPage() {
 
       {/* Header */}
       <div className="bg-slate-800/40 border border-slate-700/50 rounded-xl p-6">
-        <div className="flex items-start justify-between gap-4">
+        <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
           <div className="flex items-start gap-3">
             <span className={`text-sm font-bold px-2 py-1 rounded ${SEV_COLORS[incident.severity]}`}>
               {incident.severity}
@@ -181,11 +188,11 @@ export default function IncidentDetailPage() {
             <div>
               <h1 className="text-lg font-bold text-white">{incident.description}</h1>
               <p className="text-sm text-slate-400 mt-1">
-                {incident.date} - {incident.module || "No module"} - {incident.owner || "Unassigned"}
+                <span className="capitalize">{incident.category || "issue"}</span> - {incident.date} - {incident.module || "No module"} - {incident.owner || "Unassigned"}
               </p>
             </div>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             {incident.sla_met === "met" && (
               <span className="text-xs px-2 py-1 rounded bg-green-500/15 text-green-400 border border-green-500/30">SLA Met</span>
             )}
@@ -208,6 +215,14 @@ export default function IncidentDetailPage() {
               {incident.client_notified ? "Notified" : "Not Notified"}
             </button>
             <select
+              value={editCategory}
+              onChange={e => setEditCategory(e.target.value)}
+              className="text-xs px-2 py-1 rounded bg-slate-700/50 border border-slate-600 text-slate-300 focus:outline-none"
+            >
+              <option value="issue">Issue</option>
+              <option value="request">Request</option>
+            </select>
+            <select
               value={editStatus}
               onChange={e => setEditStatus(e.target.value)}
               className="text-xs px-2 py-1 rounded bg-slate-700/50 border border-slate-600 text-slate-300 focus:outline-none"
@@ -228,7 +243,7 @@ export default function IncidentDetailPage() {
                 <span className="text-xs text-slate-400">MTTR Progress</span>
               </div>
               <span className="text-xs text-slate-400">
-                {Math.floor(mttr.elapsed / 60)}h {mttr.elapsed % 60}m / {Math.floor(mttr.max / 60)}h max
+                {formatDuration(mttr.elapsed)} / {formatDuration(mttr.max)} max
               </span>
             </div>
             <div className="w-full h-2 bg-slate-700 rounded-full overflow-hidden">
@@ -277,10 +292,10 @@ export default function IncidentDetailPage() {
       )}
 
       {/* Metrics */}
-      <div className="grid grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         {[
-          { label: "Response Time", value: incident.response_time > 0 ? `${incident.response_time}m` : "-", icon: Clock },
-          { label: "Resolution Time", value: incident.resolution_time > 0 ? `${incident.resolution_time}m` : "-", icon: Clock },
+          { label: "Response Time", value: formatDuration(incident.response_time), icon: Clock },
+          { label: "Resolution Time", value: formatDuration(incident.resolution_time), icon: Clock },
           { label: "Status", value: incident.status, icon: CheckCircle },
         ].map(metric => (
           <div key={metric.label} className="bg-slate-800/40 border border-slate-700/50 rounded-xl p-4">
@@ -345,7 +360,7 @@ export default function IncidentDetailPage() {
             {notifySuccess ? "Client notification sent successfully." : notifyError}
           </div>
         )}
-        <div className="flex items-center justify-between gap-3">
+        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
           <button
             onClick={handleDelete}
             disabled={deleting}
@@ -354,10 +369,10 @@ export default function IncidentDetailPage() {
             <Trash2 className="w-4 h-4" />
             {deleting ? "Deleting..." : "Delete Incident"}
           </button>
-          <div className="flex items-center gap-3">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
             {canResolve && (
               <button
-                onClick={() => { setEditStatus("resolved"); setTimeout(handleSave, 0); }}
+                onClick={() => { setEditStatus("resolved"); handleSave("resolved"); }}
                 className="flex items-center gap-2 px-4 py-2 bg-green-600 hover:bg-green-500 text-white rounded-lg text-sm font-medium transition-colors"
               >
                 <CheckCircle className="w-4 h-4" /> Mark Resolved
@@ -371,7 +386,7 @@ export default function IncidentDetailPage() {
               <Mail className="w-4 h-4" /> {notifying ? "Notifying..." : "Notify Client"}
             </button>
             <button
-              onClick={handleSave}
+              onClick={() => handleSave()}
               disabled={saving}
               className="flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white rounded-lg text-sm font-medium transition-colors"
             >
