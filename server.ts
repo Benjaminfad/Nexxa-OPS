@@ -94,7 +94,7 @@ app.post("/api/incidents/:id/notify", async (c) => {
   const toEmail = body.to || "fadipemoyinoluwa2016@gmail.com";
   const subject = body.subject || `Incident Update: ${incident.category} ${incident.severity} - ${incident.description}`;
   const message = body.message ||
-    `${incident.category === "request" ? "Request" : "Issue"} ${incident.severity} (${incident.module || "No module"}) has been logged and is being worked on. Owner: ${incident.owner || "Unassigned"}. Status: ${incident.status}.`;
+    `${incident.category === "requests" ? "Request" : "Issue"} ${incident.severity} (${incident.module || "No module"}) has been logged and is being worked on. Owner: ${incident.owner || "Unassigned"}. Status: ${incident.status}.`;
   const htmlBody = `<p>${message.replace(/\n/g, "<br>")}</p><p style="color:#64748b;font-size:12px">Nexxa Ops - Incident #${incident.id}</p>`;
 
   try {

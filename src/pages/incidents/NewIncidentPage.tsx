@@ -9,7 +9,7 @@ export default function NewIncidentPage() {
   const [form, setForm] = useState({
     date: new Date().toISOString().split("T")[0],
     description: "",
-    category: "issue",
+    category: "issues",
     severity: "P3",
     module: "",
     impact: "",
@@ -76,8 +76,8 @@ export default function NewIncidentPage() {
                 onChange={e => setForm({ ...form, category: e.target.value })}
                 className="w-full px-3 py-2 bg-slate-900/60 border border-slate-700/50 rounded-lg text-sm text-slate-200 focus:outline-none focus:border-blue-500/50"
               >
-                <option value="issue">Issue</option>
-                <option value="request">Request</option>
+                <option value="issues">Issues</option>
+                <option value="requests">Requests</option>
               </select>
             </div>
             <div>
