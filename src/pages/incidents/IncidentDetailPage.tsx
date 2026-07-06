@@ -59,7 +59,7 @@ export default function IncidentDetailPage() {
   const [notes, setNotes] = useState("");
   const [escalationNote, setEscalationNote] = useState("");
   const [editStatus, setEditStatus] = useState("");
-  const [editCategory, setEditCategory] = useState("issue");
+  const [editCategory, setEditCategory] = useState("issues");
   const [notifying, setNotifying] = useState(false);
   const [notifySuccess, setNotifySuccess] = useState(false);
   const [notifyError, setNotifyError] = useState("");
@@ -72,7 +72,7 @@ export default function IncidentDetailPage() {
         setIncident(d.incident);
         setNotes(d.incident?.notes || "");
         setEditStatus(d.incident?.status || "");
-        setEditCategory(d.incident?.category || "issue");
+        setEditCategory(d.incident?.category || "issues");
         setLoading(false);
       })
       .catch(() => setLoading(false));
@@ -97,7 +97,7 @@ export default function IncidentDetailPage() {
     const d = await r.json();
     setIncident(d.incident);
     setEditStatus(d.incident?.status || "");
-    setEditCategory(d.incident?.category || "issue");
+    setEditCategory(d.incident?.category || "issues");
     setSaving(false);
   }
 
@@ -188,7 +188,7 @@ export default function IncidentDetailPage() {
             <div>
               <h1 className="text-lg font-bold text-white">{incident.description}</h1>
               <p className="text-sm text-slate-400 mt-1">
-                <span className="capitalize">{incident.category || "issue"}</span> - {incident.date} - {incident.module || "No module"} - {incident.owner || "Unassigned"}
+                <span className="capitalize">{incident.category || "issues"}</span> - {incident.date} - {incident.module || "No module"} - {incident.owner || "Unassigned"}
               </p>
             </div>
           </div>
@@ -219,8 +219,8 @@ export default function IncidentDetailPage() {
               onChange={e => setEditCategory(e.target.value)}
               className="text-xs px-2 py-1 rounded bg-slate-700/50 border border-slate-600 text-slate-300 focus:outline-none"
             >
-              <option value="issue">Issue</option>
-              <option value="request">Request</option>
+              <option value="issues">Issues</option>
+              <option value="requests">Requests</option>
             </select>
             <select
               value={editStatus}

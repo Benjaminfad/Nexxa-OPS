@@ -45,7 +45,8 @@ function checkSla(severity: string, resolutionTime: number) {
 }
 
 function normalizeCategory(category: string) {
-  return category === "request" ? "request" : "issue";
+  const normalized = String(category || "").trim().toLowerCase();
+  return normalized === "request" || normalized === "requests" ? "requests" : "issues";
 }
 
 function isWithinDateRange(incident: Incident, startDate?: string, endDate?: string) {
@@ -87,7 +88,7 @@ export function initDb() {
       id           INTEGER PRIMARY KEY AUTOINCREMENT,
       date         TEXT,
       description  TEXT,
-      category     TEXT DEFAULT 'issue',
+      category     TEXT DEFAULT 'issues',
       severity     TEXT,
       module       TEXT,
       impact       TEXT,
@@ -106,7 +107,7 @@ export function initDb() {
   `);
   const columns = db.query("PRAGMA table_info(incidents)").all() as { name: string }[];
   if (!columns.some((column) => column.name === "category")) {
-    db.run("ALTER TABLE incidents ADD COLUMN category TEXT DEFAULT 'issue'");
+    db.run("ALTER TABLE incidents ADD COLUMN category TEXT DEFAULT 'issues'");
   }
   db.close();
 }
@@ -138,7 +139,7 @@ export function createIncident(body: Record<string, any>) {
   const result = stmt.run(
     body.date || now,
     body.description || "",
-    normalizeCategory(body.category || "issue"),
+    normalizeCategory(body.category || body.type || "issues"),
     body.severity || "P3",
     body.module || "",
     body.impact || "",
@@ -213,7 +214,7 @@ export function updateIncident(id: string, body: Record<string, any>) {
     WHERE id = ?
   `).run(
     body.description ?? existing.description,
-    normalizeCategory(body.category ?? existing.category ?? "issue"),
+    normalizeCategory(body.category ?? body.type ?? existing.category ?? "issues"),
     body.severity ?? existing.severity,
     body.module ?? existing.module,
     body.impact ?? existing.impact,
@@ -271,10 +272,11 @@ export function getSummaryAnalytics(startDate?: string, endDate?: string) {
 
   const today = new Date().toISOString().split("T")[0];
   const createdToday = incidents.filter((incident) => incident.date === today).length;
-  const resolvedToday = incidents.filter((incident) =>
-    incident.status === "resolved" &&
-    (incident.resolved_at ? incident.resolved_at.startsWith(today) : incident.date === today)
-  ).length;
+  const resolvedToday = incidents.filter((incident) => {
+    if (incident.status !== "resolved") return false;
+    const resolvedDate = incident.resolved_at ? incident.resolved_at.split("T")[0].split(" ")[0] : "";
+    return resolvedDate === today || incident.date === today;
+  }).length;
 
   const recentActivity = incidents.slice(0, 5).map((incident) => ({
     id: incident.id,

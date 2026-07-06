@@ -24,13 +24,15 @@ export default function AnalyticsPage() {
   const [mttr, setMttr] = useState<MttrData | null>(null);
   const [sla, setSla] = useState<SlaData | null>(null);
   const [loading, setLoading] = useState(true);
-  const [startDate, setStartDate] = useState("");
-  const [endDate, setEndDate] = useState("");
+  const [fromInput, setFromInput] = useState("");
+  const [toInput, setToInput] = useState("");
+  const [appliedStartDate, setAppliedStartDate] = useState("");
+  const [appliedEndDate, setAppliedEndDate] = useState("");
 
   useEffect(() => {
     const params = new URLSearchParams();
-    if (startDate) params.set("start", startDate);
-    if (endDate) params.set("end", endDate);
+    if (appliedStartDate) params.set("start", appliedStartDate);
+    if (appliedEndDate) params.set("end", appliedEndDate);
     const suffix = params.toString() ? `?${params}` : "";
     setLoading(true);
     Promise.all([
@@ -43,7 +45,7 @@ export default function AnalyticsPage() {
       setSla(sl);
       setLoading(false);
     }).catch(() => setLoading(false));
-  }, [startDate, endDate]);
+  }, [appliedStartDate, appliedEndDate]);
 
   if (loading) {
     return <div className="space-y-6"><div className="grid grid-cols-1 lg:grid-cols-2 gap-6">{[...Array(4)].map((_, i) => <div key={i} className="h-48 rounded-xl bg-slate-800/50 animate-pulse" />)}</div></div>;
@@ -52,6 +54,20 @@ export default function AnalyticsPage() {
   const maxMTTR = mttr?.trend?.length ? Math.max(...mttr.trend.map(t => t.avg_mttr)) : 1;
   const compliance = sla?.overall?.compliance_rate ?? 0;
   const mttrBySeverity = mttr?.by_severity ?? [];
+  const hasAppliedRange = Boolean(appliedStartDate);
+
+  function applyDateRange() {
+    if (!fromInput) return;
+    setAppliedStartDate(fromInput);
+    setAppliedEndDate(toInput);
+  }
+
+  function clearDateRange() {
+    setFromInput("");
+    setToInput("");
+    setAppliedStartDate("");
+    setAppliedEndDate("");
+  }
 
   return (
     <div className="space-y-6">
@@ -62,26 +78,34 @@ export default function AnalyticsPage() {
         </div>
         <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
           <label className="text-xs text-slate-400">
-            Start
+            From
             <input
               type="date"
-              value={startDate}
-              onChange={(event) => setStartDate(event.target.value)}
+              value={fromInput}
+              onChange={(event) => setFromInput(event.target.value)}
               className="mt-1 w-full rounded-lg border border-slate-700/60 bg-slate-900/70 px-3 py-2 text-sm text-slate-200 outline-none focus:border-blue-500/60"
             />
           </label>
           <label className="text-xs text-slate-400">
-            End
+            To
             <input
               type="date"
-              value={endDate}
-              onChange={(event) => setEndDate(event.target.value)}
+              value={toInput}
+              min={fromInput || undefined}
+              onChange={(event) => setToInput(event.target.value)}
               className="mt-1 w-full rounded-lg border border-slate-700/60 bg-slate-900/70 px-3 py-2 text-sm text-slate-200 outline-none focus:border-blue-500/60"
             />
           </label>
-          {(startDate || endDate) && (
+          <button
+            onClick={applyDateRange}
+            disabled={!fromInput}
+            className="inline-flex items-center justify-center rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-500 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            Apply
+          </button>
+          {(fromInput || toInput || hasAppliedRange) && (
             <button
-              onClick={() => { setStartDate(""); setEndDate(""); }}
+              onClick={clearDateRange}
               className="inline-flex items-center justify-center gap-2 rounded-lg border border-slate-700 px-3 py-2 text-sm text-slate-300 hover:bg-slate-800/70"
             >
               <RotateCcw className="h-4 w-4" />
@@ -110,24 +134,23 @@ export default function AnalyticsPage() {
       {/* MTTR Trend */}
       <div className="bg-slate-800/40 border border-slate-700/50 rounded-xl p-5">
         <h2 className="text-sm font-semibold text-slate-300 mb-4">
-          MTTR Trend {startDate || endDate ? "(selected range)" : "(30 days)"}
+          MTTR Trend {hasAppliedRange ? "(selected range)" : "(30 days)"}
         </h2>
         {!mttr?.trend?.length ? (
           <p className="text-slate-500 text-sm">No resolved incidents yet.</p>
         ) : (
-          <div className="space-y-1">
+          <div className="space-y-3">
             {mttr.trend.map(point => (
-              <div key={point.date} className="flex items-center gap-3">
-                <span className="text-xs text-slate-500 w-24 shrink-0">{point.date}</span>
-                <div className="flex-1 h-6 bg-slate-700/40 rounded-full overflow-hidden">
+              <div key={point.date} className="grid grid-cols-[6.5rem_1fr_auto_auto] items-center gap-3">
+                <span className="text-xs text-slate-500">{point.date}</span>
+                <div className="h-3 rounded-full bg-slate-900/80 ring-1 ring-slate-700/50 overflow-hidden">
                   <div
-                    className="h-full bg-blue-600 rounded-full flex items-center justify-end px-2"
-                    style={{ width: `${Math.max((point.avg_mttr / maxMTTR) * 100, point.count > 0 ? 4 : 0)}%` }}
-                  >
-                    {point.avg_mttr > 0 && <span className="text-xs text-white font-medium">{formatDuration(point.avg_mttr)}</span>}
-                  </div>
+                    className="h-full rounded-full bg-blue-500 transition-all duration-500"
+                    style={{ width: `${Math.max((point.avg_mttr / maxMTTR) * 100, point.count > 0 ? 6 : 0)}%` }}
+                  />
                 </div>
-                <span className="text-xs text-slate-500 w-6 text-right">{point.count}</span>
+                <span className="w-20 text-right text-xs font-medium text-slate-200">{formatDuration(point.avg_mttr)}</span>
+                <span className="w-8 text-right text-xs text-slate-500">{point.count}</span>
               </div>
             ))}
           </div>

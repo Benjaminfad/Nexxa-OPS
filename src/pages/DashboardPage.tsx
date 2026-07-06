@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { AlertCircle, CheckCircle, TrendingUp, Clock, Plus, RotateCcw } from "lucide-react";
+import { AlertCircle, CheckCircle, TrendingUp, Clock, Plus } from "lucide-react";
 import { apiUrl } from "@/lib/api";
 import { formatDuration } from "@/lib/time";
 
@@ -26,27 +26,15 @@ const SEV_COLORS: Record<string, string> = {
 
 export default function DashboardPage() {
   const [data, setData] = useState<Summary | null>(null);
-  const [overall, setOverall] = useState<Summary | null>(null);
   const [loading, setLoading] = useState(true);
-  const [startDate, setStartDate] = useState("");
-  const [endDate, setEndDate] = useState("");
 
   useEffect(() => {
-    const params = new URLSearchParams();
-    if (startDate) params.set("start", startDate);
-    if (endDate) params.set("end", endDate);
     setLoading(true);
-    Promise.all([
-      fetch(apiUrl(`/api/analytics/summary${params.toString() ? `?${params}` : ""}`)).then(r => r.json()),
-      fetch(apiUrl("/api/analytics/summary")).then(r => r.json()),
-    ])
-      .then(([rangeData, overallData]) => {
-        setData(rangeData);
-        setOverall(overallData);
-        setLoading(false);
-      })
+    fetch(apiUrl("/api/analytics/summary"))
+      .then(r => r.json())
+      .then(d => { setData(d); setLoading(false); })
       .catch(() => setLoading(false));
-  }, [startDate, endDate]);
+  }, []);
 
   if (loading) {
     return (
@@ -73,7 +61,7 @@ export default function DashboardPage() {
     },
     {
       label: "All Time Resolved",
-      value: overall?.resolved ?? data.resolved,
+      value: data.resolved,
       icon: CheckCircle,
       color: "text-emerald-400",
       bg: "bg-emerald-500/10 border-emerald-500/20",
@@ -81,7 +69,7 @@ export default function DashboardPage() {
     },
     {
       label: "Resolved Today",
-      value: overall?.resolved_today ?? data.resolved_today,
+      value: data.resolved_today ?? 0,
       icon: CheckCircle,
       color: "text-green-400",
       bg: "bg-green-500/10 border-green-500/20",
@@ -110,41 +98,14 @@ export default function DashboardPage() {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-2xl font-bold text-white">Operations Dashboard</h1>
           <p className="text-slate-400 text-sm mt-1">
             {data.total} total incidents - {data.created_today} created today
           </p>
         </div>
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
-          <label className="text-xs text-slate-400">
-            Start
-            <input
-              type="date"
-              value={startDate}
-              onChange={(event) => setStartDate(event.target.value)}
-              className="mt-1 w-full rounded-lg border border-slate-700/60 bg-slate-900/70 px-3 py-2 text-sm text-slate-200 outline-none focus:border-blue-500/60"
-            />
-          </label>
-          <label className="text-xs text-slate-400">
-            End
-            <input
-              type="date"
-              value={endDate}
-              onChange={(event) => setEndDate(event.target.value)}
-              className="mt-1 w-full rounded-lg border border-slate-700/60 bg-slate-900/70 px-3 py-2 text-sm text-slate-200 outline-none focus:border-blue-500/60"
-            />
-          </label>
-          {(startDate || endDate) && (
-            <button
-              onClick={() => { setStartDate(""); setEndDate(""); }}
-              className="inline-flex items-center justify-center gap-2 rounded-lg border border-slate-700 px-3 py-2 text-sm text-slate-300 hover:bg-slate-800/70"
-            >
-              <RotateCcw className="h-4 w-4" />
-              Clear
-            </button>
-          )}
+        <div>
           <Link
             to="/incidents/new"
             className="flex items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-blue-500"

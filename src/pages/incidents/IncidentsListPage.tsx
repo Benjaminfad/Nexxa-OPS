@@ -85,7 +85,7 @@ function MttrWarningBadge({ incident }: { incident: Incident }) {
 }
 
 function categoryLabel(category: string) {
-  return category === "request" ? "Request" : "Issue";
+  return category === "request" || category === "requests" ? "Requests" : "Issues";
 }
 
 export default function IncidentsListPage() {
@@ -252,7 +252,7 @@ export default function IncidentsListPage() {
       )}
 
       <div className="space-y-3 rounded-xl border border-slate-700/50 bg-slate-900/40 p-3">
-        <div className="grid gap-3 lg:grid-cols-[minmax(18rem,26rem)_auto_auto] lg:items-end">
+        <div className="grid gap-3 lg:grid-cols-[minmax(18rem,26rem)_auto] lg:items-end">
           <label className="text-xs font-medium text-slate-400">
             Search
             <div className="relative mt-1">
@@ -289,13 +289,6 @@ export default function IncidentsListPage() {
               />
             </label>
           </div>
-          {/* <button
-            onClick={submitSearch}
-            className="inline-flex items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-500"
-          >
-            {isBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}
-            Search
-          </button> */}
         </div>
 
         <div className="flex flex-wrap items-center gap-1">
