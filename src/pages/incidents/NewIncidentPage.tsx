@@ -9,7 +9,7 @@ export default function NewIncidentPage() {
   const [form, setForm] = useState({
     date: new Date().toISOString().split("T")[0],
     description: "",
-    category: "issues",
+    category: "issue",
     severity: "P3",
     module: "",
     impact: "",
@@ -26,7 +26,7 @@ export default function NewIncidentPage() {
       const res = await fetch(apiUrl("/api/incidents"), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(form),
+        body: JSON.stringify({ ...form, type: form.category }),
       });
       if (!res.ok) throw new Error("Failed to create incident");
       const data = await res.json();
@@ -76,8 +76,8 @@ export default function NewIncidentPage() {
                 onChange={e => setForm({ ...form, category: e.target.value })}
                 className="w-full px-3 py-2 bg-slate-900/60 border border-slate-700/50 rounded-lg text-sm text-slate-200 focus:outline-none focus:border-blue-500/50"
               >
-                <option value="issues">Issues</option>
-                <option value="requests">Requests</option>
+                <option value="issue">Issues</option>
+                <option value="request">Requests</option>
               </select>
             </div>
             <div>
