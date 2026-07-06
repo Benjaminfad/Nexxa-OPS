@@ -39,6 +39,14 @@ const SLA = {
   P4: { maxResolution: 10080 },
 };
 
+function toCategoryValue(category: string) {
+  return category === "request" || category === "requests" ? "request" : "issue";
+}
+
+function categoryLabel(category: string) {
+  return category === "request" || category === "requests" ? "Requests" : "Issues";
+}
+
 function getMttrProgress(incident: Incident): { pct: number; elapsed: number; max: number } | null {
   if (incident.status === "resolved") return null;
   const sev = SLA[incident.severity as keyof typeof SLA];
@@ -59,7 +67,7 @@ export default function IncidentDetailPage() {
   const [notes, setNotes] = useState("");
   const [escalationNote, setEscalationNote] = useState("");
   const [editStatus, setEditStatus] = useState("");
-  const [editCategory, setEditCategory] = useState("issues");
+  const [editCategory, setEditCategory] = useState("issue");
   const [notifying, setNotifying] = useState(false);
   const [notifySuccess, setNotifySuccess] = useState(false);
   const [notifyError, setNotifyError] = useState("");
@@ -72,7 +80,7 @@ export default function IncidentDetailPage() {
         setIncident(d.incident);
         setNotes(d.incident?.notes || "");
         setEditStatus(d.incident?.status || "");
-        setEditCategory(d.incident?.category || "issues");
+        setEditCategory(toCategoryValue(d.incident?.category || "issue"));
         setLoading(false);
       })
       .catch(() => setLoading(false));
@@ -88,6 +96,7 @@ export default function IncidentDetailPage() {
       body: JSON.stringify({
         status: nextStatus,
         category: editCategory,
+        type: editCategory,
         notes,
         resolution_time: incident.resolution_time,
       }),
@@ -97,7 +106,7 @@ export default function IncidentDetailPage() {
     const d = await r.json();
     setIncident(d.incident);
     setEditStatus(d.incident?.status || "");
-    setEditCategory(d.incident?.category || "issues");
+    setEditCategory(toCategoryValue(d.incident?.category || "issue"));
     setSaving(false);
   }
 
@@ -188,7 +197,7 @@ export default function IncidentDetailPage() {
             <div>
               <h1 className="text-lg font-bold text-white">{incident.description}</h1>
               <p className="text-sm text-slate-400 mt-1">
-                <span className="capitalize">{incident.category || "issues"}</span> - {incident.date} - {incident.module || "No module"} - {incident.owner || "Unassigned"}
+                {categoryLabel(incident.category)} - {incident.date} - {incident.module || "No module"} - {incident.owner || "Unassigned"}
               </p>
             </div>
           </div>
@@ -219,8 +228,8 @@ export default function IncidentDetailPage() {
               onChange={e => setEditCategory(e.target.value)}
               className="text-xs px-2 py-1 rounded bg-slate-700/50 border border-slate-600 text-slate-300 focus:outline-none"
             >
-              <option value="issues">Issues</option>
-              <option value="requests">Requests</option>
+              <option value="issue">Issues</option>
+              <option value="request">Requests</option>
             </select>
             <select
               value={editStatus}
