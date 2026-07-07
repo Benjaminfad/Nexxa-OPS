@@ -2,6 +2,11 @@ import { useEffect, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { ArrowLeft, Clock, CheckCircle, AlertCircle, AlertTriangle, Save, Trash2, TrendingUp, Bell, BellOff, Mail, ClipboardList } from "lucide-react";
 import { apiUrl } from "@/lib/api";
+import {
+  normalizeIncidentCategory,
+  rememberIncidentCategory,
+  withRememberedIncidentCategory,
+} from "@/lib/incident-category";
 import { formatDuration } from "@/lib/time";
 
 interface Incident {
@@ -40,7 +45,7 @@ const SLA = {
 };
 
 function toCategoryValue(category: string) {
-  return category === "request" || category === "requests" ? "request" : "issue";
+  return normalizeIncidentCategory(category);
 }
 
 function categoryLabel(category: string) {
@@ -92,10 +97,11 @@ export default function IncidentDetailPage() {
     fetch(apiUrl(`/api/incidents/${id}`))
       .then(r => r.json())
       .then(d => {
-        setIncident(d.incident);
-        setNotes(d.incident?.notes || "");
-        setEditStatus(d.incident?.status || "");
-        setEditCategory(toCategoryValue(d.incident?.category || "issue"));
+        const nextIncident = withRememberedIncidentCategory(d.incident);
+        setIncident(nextIncident);
+        setNotes(nextIncident?.notes || "");
+        setEditStatus(nextIncident?.status || "");
+        setEditCategory(toCategoryValue(nextIncident?.category || "issue"));
         setLoading(false);
       })
       .catch(() => setLoading(false));
@@ -104,6 +110,7 @@ export default function IncidentDetailPage() {
   async function handleSave(statusOverride?: string) {
     if (!incident) return;
     const nextStatus = statusOverride || editStatus;
+    rememberIncidentCategory(incident.id, editCategory);
     setSaving(true);
     await fetch(apiUrl(`/api/incidents/${incident.id}`), {
       method: "PATCH",
@@ -119,9 +126,13 @@ export default function IncidentDetailPage() {
     // Refresh
     const r = await fetch(apiUrl(`/api/incidents/${incident.id}`));
     const d = await r.json();
-    setIncident(d.incident);
-    setEditStatus(d.incident?.status || "");
-    setEditCategory(toCategoryValue(d.incident?.category || "issue"));
+    const nextIncident = withRememberedIncidentCategory({
+      ...d.incident,
+      category: d.incident?.category || editCategory,
+    });
+    setIncident(nextIncident);
+    setEditStatus(nextIncident?.status || "");
+    setEditCategory(toCategoryValue(nextIncident?.category || editCategory));
     setSaving(false);
   }
 
@@ -135,7 +146,7 @@ export default function IncidentDetailPage() {
     });
     const r = await fetch(apiUrl(`/api/incidents/${incident.id}`));
     const d = await r.json();
-    setIncident(d.incident);
+    setIncident(withRememberedIncidentCategory(d.incident));
     setEditStatus("escalated");
     setEscalationNote("");
     setEscalating(false);
@@ -179,7 +190,7 @@ export default function IncidentDetailPage() {
       }
       const r = await fetch(apiUrl(`/api/incidents/${incident.id}`));
       const d = await r.json();
-      setIncident(d.incident);
+      setIncident(withRememberedIncidentCategory(d.incident));
       setNotifySuccess(true);
       setTimeout(() => setNotifySuccess(false), 3000);
     } catch (error) {

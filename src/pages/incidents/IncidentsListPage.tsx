@@ -14,6 +14,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { apiUrl } from "@/lib/api";
+import { withRememberedIncidentCategory } from "@/lib/incident-category";
 import { formatDuration } from "@/lib/time";
 
 interface Incident {
@@ -155,7 +156,7 @@ export default function IncidentsListPage() {
     fetch(apiUrl("/api/incidents"))
       .then((r) => r.json())
       .then((d) => {
-        setIncidents(d.incidents || []);
+        setIncidents((d.incidents || []).map(withRememberedIncidentCategory));
         setLoading(false);
       })
       .catch(() => setLoading(false));

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { AlertCircle, CheckCircle, TrendingUp, Clock, Plus } from "lucide-react";
 import { apiUrl } from "@/lib/api";
+import { withRememberedIncidentCategory } from "@/lib/incident-category";
 import { formatDuration } from "@/lib/time";
 
 interface Summary {
@@ -44,7 +45,10 @@ export default function DashboardPage() {
             : "";
           return resolvedDate === today || incident.date === today;
         }).length;
-        setData(summary);
+        setData({
+          ...summary,
+          recent_activity: (summary.recent_activity || []).map(withRememberedIncidentCategory),
+        });
         setResolvedTodayCount(resolvedToday);
         setLoading(false);
       })
