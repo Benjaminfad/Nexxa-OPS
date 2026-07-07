@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
-import { ArrowLeft, Clock, CheckCircle, AlertCircle, AlertTriangle, Save, Trash2, TrendingUp, Bell, BellOff, Mail, ClipboardList } from "lucide-react";
+import { ArrowLeft, Clock, CheckCircle, AlertCircle, AlertTriangle, Save, Trash2, TrendingUp, Bell, BellOff, Mail, ClipboardList, Loader2, X } from "lucide-react";
 import { apiUrl } from "@/lib/api";
 import {
   normalizeIncidentCategory,
@@ -84,6 +84,7 @@ export default function IncidentDetailPage() {
   const [saving, setSaving] = useState(false);
   const [escalating, setEscalating] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [notes, setNotes] = useState("");
   const [escalationNote, setEscalationNote] = useState("");
   const [editStatus, setEditStatus] = useState("");
@@ -152,9 +153,8 @@ export default function IncidentDetailPage() {
     setEscalating(false);
   }
 
-  async function handleDelete() {
+  async function confirmDeleteIncident() {
     if (!incident) return;
-    if (!confirm(`Delete incident "${incident.description}"? This cannot be undone.`)) return;
     setDeleting(true);
     await fetch(apiUrl(`/api/incidents/${incident.id}`), { method: "DELETE" });
     navigate("/incidents");
@@ -414,7 +414,7 @@ export default function IncidentDetailPage() {
         )}
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
           <button
-            onClick={handleDelete}
+            onClick={() => setDeleteDialogOpen(true)}
             disabled={deleting}
             className="flex items-center gap-2 px-4 py-2 bg-transparent hover:bg-red-900/20 border border-slate-700 hover:border-red-500/30 text-slate-400 hover:text-red-400 rounded-lg text-sm font-medium transition-colors"
           >
@@ -447,6 +447,60 @@ export default function IncidentDetailPage() {
           </div>
         </div>
       </div>
+
+      {deleteDialogOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 px-4 backdrop-blur-sm">
+          <div className="w-full max-w-md rounded-2xl border border-red-500/25 bg-slate-900 shadow-2xl shadow-slate-950/60">
+            <div className="flex items-start justify-between gap-4 border-b border-slate-800 px-5 py-4">
+              <div className="flex items-start gap-3">
+                <div className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-red-500/30 bg-red-500/10 text-red-300">
+                  <Trash2 className="h-5 w-5" />
+                </div>
+                <div>
+                  <h2 className="text-base font-semibold text-white">Delete incident?</h2>
+                  <p className="mt-1 text-sm text-slate-400">This action cannot be undone.</p>
+                </div>
+              </div>
+              <button
+                onClick={() => setDeleteDialogOpen(false)}
+                disabled={deleting}
+                className="rounded-lg p-1.5 text-slate-500 transition-colors hover:bg-slate-800 hover:text-slate-200 disabled:opacity-50"
+                title="Close"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="space-y-4 px-5 py-5">
+              <div className="rounded-xl border border-slate-800 bg-slate-950/50 p-3">
+                <p className="text-xs font-medium uppercase tracking-wide text-slate-500">Incident</p>
+                <p className="mt-1 line-clamp-2 text-sm font-medium text-slate-100">{incident.description}</p>
+                <p className="mt-2 text-xs text-slate-500">
+                  #{incident.id} - {incident.severity} - {incident.status}
+                </p>
+              </div>
+
+              <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+                <button
+                  onClick={() => setDeleteDialogOpen(false)}
+                  disabled={deleting}
+                  className="inline-flex items-center justify-center rounded-lg border border-slate-700 px-4 py-2 text-sm font-medium text-slate-300 transition-colors hover:bg-slate-800 disabled:opacity-50"
+                >
+                  Cancel
+                </button>
+                <button
+                  onClick={confirmDeleteIncident}
+                  disabled={deleting}
+                  className="inline-flex items-center justify-center gap-2 rounded-lg bg-red-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-red-500 disabled:opacity-60"
+                >
+                  {deleting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
+                  {deleting ? "Deleting..." : "Delete Incident"}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
