@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
-import { ArrowLeft, Clock, CheckCircle, AlertTriangle, Save, Trash2, TrendingUp, Bell, BellOff, Mail } from "lucide-react";
+import { ArrowLeft, Clock, CheckCircle, AlertCircle, AlertTriangle, Save, Trash2, TrendingUp, Bell, BellOff, Mail, ClipboardList } from "lucide-react";
 import { apiUrl } from "@/lib/api";
 import { formatDuration } from "@/lib/time";
 
@@ -45,6 +45,21 @@ function toCategoryValue(category: string) {
 
 function categoryLabel(category: string) {
   return category === "request" || category === "requests" ? "Requests" : "Issues";
+}
+
+function TypeBadge({ category }: { category: string }) {
+  const isRequest = category === "request" || category === "requests";
+  const Icon = isRequest ? ClipboardList : AlertCircle;
+  return (
+    <span className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-1 text-xs font-medium ${
+      isRequest
+        ? "border-cyan-500/30 bg-cyan-500/10 text-cyan-300"
+        : "border-amber-500/30 bg-amber-500/10 text-amber-300"
+    }`}>
+      <Icon className="h-3.5 w-3.5" />
+      {isRequest ? "Requests" : "Issues"}
+    </span>
+  );
 }
 
 function getMttrProgress(incident: Incident): { pct: number; elapsed: number; max: number } | null {
@@ -196,9 +211,12 @@ export default function IncidentDetailPage() {
             </span>
             <div>
               <h1 className="text-lg font-bold text-white">{incident.description}</h1>
-              <p className="text-sm text-slate-400 mt-1">
-                {categoryLabel(incident.category)} - {incident.date} - {incident.module || "No module"} - {incident.owner || "Unassigned"}
-              </p>
+              <div className="mt-2 flex flex-wrap items-center gap-2 text-sm text-slate-400">
+                <TypeBadge category={incident.category} />
+                <span>{incident.date}</span>
+                <span>{incident.module || "No module"}</span>
+                <span>{incident.owner || "Unassigned"}</span>
+              </div>
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -223,14 +241,28 @@ export default function IncidentDetailPage() {
               }
               {incident.client_notified ? "Notified" : "Not Notified"}
             </button>
-            <select
-              value={editCategory}
-              onChange={e => setEditCategory(e.target.value)}
-              className="text-xs px-2 py-1 rounded bg-slate-700/50 border border-slate-600 text-slate-300 focus:outline-none"
-            >
-              <option value="issue">Issues</option>
-              <option value="request">Requests</option>
-            </select>
+            <div className="inline-flex rounded-lg border border-slate-700/70 bg-slate-900/50 p-1">
+              {[
+                { value: "issue", label: "Issues", icon: AlertCircle },
+                { value: "request", label: "Requests", icon: ClipboardList },
+              ].map((item) => (
+                <button
+                  key={item.value}
+                  type="button"
+                  onClick={() => setEditCategory(item.value)}
+                  className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
+                    editCategory === item.value
+                      ? item.value === "request"
+                        ? "bg-cyan-500/15 text-cyan-200"
+                        : "bg-amber-500/15 text-amber-200"
+                      : "text-slate-400 hover:text-slate-200"
+                  }`}
+                >
+                  <item.icon className="h-3.5 w-3.5" />
+                  {item.label}
+                </button>
+              ))}
+            </div>
             <select
               value={editStatus}
               onChange={e => setEditStatus(e.target.value)}

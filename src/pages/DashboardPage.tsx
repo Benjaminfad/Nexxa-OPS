@@ -26,13 +26,28 @@ const SEV_COLORS: Record<string, string> = {
 
 export default function DashboardPage() {
   const [data, setData] = useState<Summary | null>(null);
+  const [resolvedTodayCount, setResolvedTodayCount] = useState(0);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     setLoading(true);
-    fetch(apiUrl("/api/analytics/summary"))
-      .then(r => r.json())
-      .then(d => { setData(d); setLoading(false); })
+    Promise.all([
+      fetch(apiUrl("/api/analytics/summary")).then(r => r.json()),
+      fetch(apiUrl("/api/incidents")).then(r => r.json()).catch(() => ({ incidents: [] })),
+    ])
+      .then(([summary, incidentPayload]) => {
+        const today = new Date().toISOString().split("T")[0];
+        const resolvedToday = (incidentPayload.incidents || []).filter((incident: any) => {
+          if (incident.status !== "resolved") return false;
+          const resolvedDate = incident.resolved_at
+            ? String(incident.resolved_at).split("T")[0].split(" ")[0]
+            : "";
+          return resolvedDate === today || incident.date === today;
+        }).length;
+        setData(summary);
+        setResolvedTodayCount(resolvedToday);
+        setLoading(false);
+      })
       .catch(() => setLoading(false));
   }, []);
 
@@ -69,7 +84,7 @@ export default function DashboardPage() {
     },
     {
       label: "Resolved Today",
-      value: data.resolved_today ?? 0,
+      value: Math.max(data.resolved_today ?? 0, resolvedTodayCount),
       icon: CheckCircle,
       color: "text-green-400",
       bg: "bg-green-500/10 border-green-500/20",

@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import {
+  AlertCircle,
   AlertTriangle,
   ChevronLeft,
   ChevronRight,
+  ClipboardList,
   Download,
   Loader2,
   Plus,
@@ -86,6 +88,21 @@ function MttrWarningBadge({ incident }: { incident: Incident }) {
 
 function categoryLabel(category: string) {
   return category === "request" || category === "requests" ? "Requests" : "Issues";
+}
+
+function TypeBadge({ category }: { category: string }) {
+  const isRequest = category === "request" || category === "requests";
+  const Icon = isRequest ? ClipboardList : AlertCircle;
+  return (
+    <span className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-xs font-medium ${
+      isRequest
+        ? "border-cyan-500/30 bg-cyan-500/10 text-cyan-300"
+        : "border-amber-500/30 bg-amber-500/10 text-amber-300"
+    }`}>
+      <Icon className="h-3.5 w-3.5" />
+      {isRequest ? "Requests" : "Issues"}
+    </span>
+  );
 }
 
 export default function IncidentsListPage() {
@@ -351,9 +368,12 @@ export default function IncidentsListPage() {
                   </span>
                 </div>
                 <div className="flex items-center justify-between gap-2">
+                  <TypeBadge category={incident.category} />
                   <span className={`rounded-full border px-2 py-0.5 text-xs ${STATUS_COLORS[incident.status] || STATUS_COLORS.open}`}>
                     {incident.status}
                   </span>
+                </div>
+                <div className="flex items-center justify-between gap-2">
                   <MttrWarningBadge incident={incident} />
                 </div>
                 <div className="flex items-center justify-between">
@@ -416,7 +436,7 @@ export default function IncidentsListPage() {
                         {incident.description}
                       </Link>
                     </td>
-                    <td className="px-3 py-3 text-sm text-slate-300">{categoryLabel(incident.category)}</td>
+                    <td className="px-3 py-3 text-sm text-slate-300"><TypeBadge category={incident.category} /></td>
                     <td className="px-3 py-3 text-sm text-slate-400">{incident.module || "-"}</td>
                     <td className="px-3 py-3 text-sm text-slate-400">{incident.owner || "-"}</td>
                     <td className="px-3 py-3 text-sm text-slate-400">{incident.date}</td>
