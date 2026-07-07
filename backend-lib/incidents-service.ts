@@ -46,7 +46,7 @@ function checkSla(severity: string, resolutionTime: number) {
 
 function normalizeCategory(category: string) {
   const normalized = String(category || "").trim().toLowerCase();
-  return normalized === "request" || normalized === "requests" ? "requests" : "issues";
+  return normalized === "request" || normalized === "requests" ? "request" : "issue";
 }
 
 function isWithinDateRange(incident: Incident, startDate?: string, endDate?: string) {
@@ -63,7 +63,7 @@ export function parseIncident(row: IncidentRow): Incident {
     id: row.id,
     date: row.date || "",
     description: row.description || "",
-    category: normalizeCategory(row.category || "issue"),
+    category: normalizeCategory(row.category || row.type || row.incident_type || "issue"),
     severity: row.severity || "P3",
     module: row.module || "",
     impact: row.impact || "",
@@ -88,7 +88,7 @@ export function initDb() {
       id           INTEGER PRIMARY KEY AUTOINCREMENT,
       date         TEXT,
       description  TEXT,
-      category     TEXT DEFAULT 'issues',
+      category     TEXT DEFAULT 'issue',
       severity     TEXT,
       module       TEXT,
       impact       TEXT,
@@ -107,7 +107,7 @@ export function initDb() {
   `);
   const columns = db.query("PRAGMA table_info(incidents)").all() as { name: string }[];
   if (!columns.some((column) => column.name === "category")) {
-    db.run("ALTER TABLE incidents ADD COLUMN category TEXT DEFAULT 'issues'");
+    db.run("ALTER TABLE incidents ADD COLUMN category TEXT DEFAULT 'issue'");
   }
   db.close();
 }
@@ -139,7 +139,7 @@ export function createIncident(body: Record<string, any>) {
   const result = stmt.run(
     body.date || now,
     body.description || "",
-    normalizeCategory(body.category || body.type || "issues"),
+    normalizeCategory(body.category || body.type || body.incident_type || "issue"),
     body.severity || "P3",
     body.module || "",
     body.impact || "",
@@ -187,7 +187,7 @@ export function updateIncident(id: string, body: Record<string, any>) {
 
   const liveElapsed = minutesSince(existing.created_at || new Date().toISOString());
   const nextStatus = body.status ?? existing.status;
-  const resolvedAt = nextStatus === "resolved" && existing.status !== "resolved"
+  const resolvedAt = nextStatus === "resolved" && (!existing.resolved_at || existing.status !== "resolved")
     ? new Date().toISOString()
     : existing.resolved_at;
 
@@ -214,7 +214,7 @@ export function updateIncident(id: string, body: Record<string, any>) {
     WHERE id = ?
   `).run(
     body.description ?? existing.description,
-    normalizeCategory(body.category ?? body.type ?? existing.category ?? "issues"),
+    normalizeCategory(body.category ?? body.type ?? body.incident_type ?? existing.category ?? "issue"),
     body.severity ?? existing.severity,
     body.module ?? existing.module,
     body.impact ?? existing.impact,

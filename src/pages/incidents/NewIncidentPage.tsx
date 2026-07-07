@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { ArrowLeft, AlertTriangle } from "lucide-react";
+import { ArrowLeft, AlertCircle, AlertTriangle, ClipboardList } from "lucide-react";
 import { apiUrl } from "@/lib/api";
 
 export default function NewIncidentPage() {
@@ -71,14 +71,28 @@ export default function NewIncidentPage() {
             </div>
             <div>
               <label className="block text-xs font-medium text-slate-400 mb-1.5">Type *</label>
-              <select
-                value={form.category}
-                onChange={e => setForm({ ...form, category: e.target.value })}
-                className="w-full px-3 py-2 bg-slate-900/60 border border-slate-700/50 rounded-lg text-sm text-slate-200 focus:outline-none focus:border-blue-500/50"
-              >
-                <option value="issue">Issues</option>
-                <option value="request">Requests</option>
-              </select>
+              <div className="grid grid-cols-2 gap-2">
+                {[
+                  { value: "issue", label: "Issues", icon: AlertCircle },
+                  { value: "request", label: "Requests", icon: ClipboardList },
+                ].map((item) => (
+                  <button
+                    key={item.value}
+                    type="button"
+                    onClick={() => setForm({ ...form, category: item.value })}
+                    className={`inline-flex items-center justify-center gap-1.5 rounded-lg border px-2.5 py-2 text-xs font-medium transition-colors ${
+                      form.category === item.value
+                        ? item.value === "request"
+                          ? "border-cyan-500/40 bg-cyan-500/15 text-cyan-200"
+                          : "border-amber-500/40 bg-amber-500/15 text-amber-200"
+                        : "border-slate-700/50 bg-slate-900/60 text-slate-400 hover:text-slate-200"
+                    }`}
+                  >
+                    <item.icon className="h-3.5 w-3.5" />
+                    {item.label}
+                  </button>
+                ))}
+              </div>
             </div>
             <div>
               <label className="block text-xs font-medium text-slate-400 mb-1.5">Severity *</label>
