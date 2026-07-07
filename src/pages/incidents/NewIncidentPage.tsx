@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { ArrowLeft, AlertCircle, AlertTriangle, ClipboardList } from "lucide-react";
 import { apiUrl } from "@/lib/api";
+import { rememberIncidentCategory } from "@/lib/incident-category";
 
 export default function NewIncidentPage() {
   const navigate = useNavigate();
@@ -30,6 +31,7 @@ export default function NewIncidentPage() {
       });
       if (!res.ok) throw new Error("Failed to create incident");
       const data = await res.json();
+      rememberIncidentCategory(data.incident?.id, form.category);
       navigate(`/incidents/${data.incident.id}`);
     } catch {
       setError("Failed to create incident. Please try again.");
