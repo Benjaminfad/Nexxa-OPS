@@ -17,7 +17,7 @@ interface Summary {
 interface TrendPoint { date: string; avg_mttr: number; count: number }
 interface MttrBySeverityPoint { severity: string; avg_mttr: number; count: number }
 interface MttrData { trend: TrendPoint[]; by_severity: MttrBySeverityPoint[] }
-interface SlaData { overall: { total: number; met: number; missed: number; at_risk: number; pending: number; compliance_rate: number }; sla_windows: Record<string, any> }
+interface SlaData { overall: { total: number; resolved: number; classified: number; met: number; missed: number; at_risk: number; unknown: number; pending: number; compliance_rate: number }; sla_windows: Record<string, { targetResponse: number; maxResponse: number; targetResolution: number; maxResolution: number }> }
 
 export default function AnalyticsPage() {
   const [summary, setSummary] = useState<Summary | null>(null);
@@ -54,7 +54,7 @@ export default function AnalyticsPage() {
   const maxMTTR = mttr?.trend?.length ? Math.max(...mttr.trend.map(t => t.avg_mttr)) : 1;
   const compliance = sla?.overall?.compliance_rate ?? 0;
   const mttrBySeverity = mttr?.by_severity ?? [];
-  const hasAppliedRange = Boolean(appliedStartDate);
+  const hasAppliedRange = Boolean(appliedStartDate || appliedEndDate);
 
   function applyDateRange() {
     if (!fromInput) return;
@@ -116,12 +116,14 @@ export default function AnalyticsPage() {
       </div>
 
       {/* Top Stats */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3 md:gap-4">
+      <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3 md:gap-4">
         {[
-          { label: "Compliance Rate", value: `${compliance}%`, icon: CheckCircle, color: compliance >= 80 ? "text-green-400" : "text-red-400", bg: compliance >= 80 ? "bg-green-500/10 border-green-500/20" : "bg-red-500/10 border-red-500/20" },
+          { label: "Target Compliance", value: `${compliance}%`, icon: CheckCircle, color: compliance >= 80 ? "text-green-400" : "text-red-400", bg: compliance >= 80 ? "bg-green-500/10 border-green-500/20" : "bg-red-500/10 border-red-500/20" },
           { label: "Avg MTTR", value: formatDuration(summary?.avg_mttr_minutes || 0), icon: BarChart3, color: "text-blue-400", bg: "bg-blue-500/10 border-blue-500/20" },
           { label: "SLA Met", value: sla?.overall?.met ?? 0, icon: CheckCircle, color: "text-green-400", bg: "bg-green-500/10 border-green-500/20" },
-          { label: "SLA Missed", value: sla?.overall?.missed ?? 0, icon: XCircle, color: "text-red-400", bg: "bg-red-500/10 border-red-500/20" },
+          { label: "Target Missed", value: sla?.overall?.at_risk ?? 0, icon: BarChart3, color: "text-amber-400", bg: "bg-amber-500/10 border-amber-500/20" },
+          { label: "SLA Breached", value: sla?.overall?.missed ?? 0, icon: XCircle, color: "text-red-400", bg: "bg-red-500/10 border-red-500/20" },
+          { label: "SLA Unknown", value: sla?.overall?.unknown ?? 0, icon: XCircle, color: "text-slate-400", bg: "bg-slate-500/10 border-slate-500/20" },
         ].map(card => (
           <div key={card.label} className={`${card.bg} border rounded-xl p-4`}>
             <div className={`${card.color} mb-2`}><card.icon className="w-5 h-5" /></div>
@@ -130,6 +132,7 @@ export default function AnalyticsPage() {
           </div>
         ))}
       </div>
+      <p className="text-xs text-slate-500">Target compliance counts resolved incidents completed within the target resolution window.{(sla?.overall?.classified ?? 0) > 0 && ` ${sla?.overall?.met ?? 0} of ${sla?.overall?.classified ?? 0} classified resolutions met target.`}</p>
 
       {/* MTTR Trend */}
       <div className="bg-slate-800/40 border border-slate-700/50 rounded-xl p-5">
@@ -172,7 +175,7 @@ export default function AnalyticsPage() {
                       s.severity === "P2" ? "bg-amber-600" :
                       s.severity === "P3" ? "bg-yellow-600" : "bg-green-600"
                     }`}
-                    style={{ width: `${Math.min((s.avg_mttr / 480) * 100, 100)}%` }}
+                      style={{ width: `${Math.min((s.avg_mttr / (sla?.sla_windows?.[s.severity]?.maxResolution || 1)) * 100, 100)}%` }}
                   />
                 </div>
                 <span className="text-sm text-slate-300 w-24 text-right">{formatDuration(s.avg_mttr)} avg</span>
@@ -188,7 +191,7 @@ export default function AnalyticsPage() {
         <h2 className="text-sm font-semibold text-slate-300 mb-4">SLA Reference</h2>
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
           {(["P1", "P2", "P3", "P4"] as const).map(sev => {
-            const w = sla?.sla_windows?.[sev] || {};
+            const w = sla?.sla_windows?.[sev] || { targetResponse: 0, maxResponse: 0, targetResolution: 0, maxResolution: 0 };
             return (
               <div key={sev} className="p-3 bg-slate-900/60 rounded-lg">
                 <span className={`text-xs font-bold px-1.5 py-0.5 rounded mb-2 inline-block ${
@@ -215,4 +218,3 @@ export default function AnalyticsPage() {
     </div>
   );
 }
-

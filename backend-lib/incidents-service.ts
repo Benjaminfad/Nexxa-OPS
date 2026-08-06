@@ -13,7 +13,11 @@ export type Incident = {
   owner: string;
   response_time: number;
   resolution_time: number;
+  elapsed_time: number;
   sla_met: string;
+  sla_status: string;
+  sla_percentage: number;
+  sla_max_minutes: number;
   escalation_summary: string;
   notes: string;
   status: string;
@@ -30,11 +34,29 @@ export const SLA = {
   P4: { targetResponse: 2880, maxResponse: 5760, targetResolution: 4320, maxResolution: 10080 },
 } as const;
 
-function minutesSince(timestamp: string) {
+function minutesSince(timestamp: string, nowMs = Date.now()) {
   if (!timestamp) return 0;
   const time = new Date(timestamp).getTime();
   if (Number.isNaN(time)) return 0;
-  return Math.max(0, Math.round((Date.now() - time) / 60000));
+  return Math.max(0, Math.round((nowMs - time) / 60000));
+}
+
+function getLiveSlaState(severity: string, elapsedMinutes: number) {
+  const window = SLA[severity as keyof typeof SLA] || SLA.P3;
+  const elapsed = Math.max(0, Number(elapsedMinutes) || 0);
+  const percentage = window.maxResolution > 0
+    ? Math.round((elapsed / window.maxResolution) * 100)
+    : 0;
+  return {
+    status: elapsed >= window.maxResolution ? "breached" : percentage >= 80 ? "at_risk" : "healthy",
+    percentage,
+    max_minutes: window.maxResolution,
+  };
+}
+
+function optionalText(value: unknown) {
+  const text = String(value ?? "").trim();
+  return ["null", "undefined"].includes(text.toLowerCase()) ? "" : text;
 }
 
 function checkSla(severity: string, resolutionTime: number) {
@@ -58,6 +80,12 @@ function isWithinDateRange(incident: Incident, startDate?: string, endDate?: str
 export function parseIncident(row: IncidentRow): Incident {
   const liveElapsed = minutesSince(row.created_at || "");
   const isResolved = row.status === "resolved";
+  const resolutionTime = isResolved
+    ? (Number(row.resolution_time) || minutesSince(row.created_at || "", new Date(row.resolved_at || Date.now()).getTime()))
+    : 0;
+  const liveSla = isResolved
+    ? { status: row.sla_met || "unknown", percentage: 0, max_minutes: (SLA[row.severity as keyof typeof SLA] || SLA.P3).maxResolution }
+    : getLiveSlaState(row.severity || "P3", liveElapsed);
 
   return {
     id: row.id,
@@ -65,12 +93,16 @@ export function parseIncident(row: IncidentRow): Incident {
     description: row.description || "",
     category: normalizeCategory(row.category || row.type || row.incident_type || "issue"),
     severity: row.severity || "P3",
-    module: row.module || "",
-    impact: row.impact || "",
-    owner: row.owner || "",
-    response_time: row.response_time || liveElapsed,
-    resolution_time: isResolved ? (row.resolution_time || liveElapsed) : liveElapsed,
+    module: optionalText(row.module),
+    impact: optionalText(row.impact),
+    owner: optionalText(row.owner),
+    response_time: Number(row.response_time) || 0,
+    resolution_time: resolutionTime,
+    elapsed_time: isResolved ? resolutionTime : liveElapsed,
     sla_met: row.sla_met || "",
+    sla_status: liveSla.status,
+    sla_percentage: liveSla.percentage,
+    sla_max_minutes: liveSla.max_minutes,
     escalation_summary: row.escalation_summary || "",
     notes: row.notes || "",
     status: row.status || "open",
@@ -187,19 +219,18 @@ export function updateIncident(id: string, body: Record<string, any>) {
 
   const liveElapsed = minutesSince(existing.created_at || new Date().toISOString());
   const nextStatus = body.status ?? existing.status;
-  const resolvedAt = nextStatus === "resolved" && (!existing.resolved_at || existing.status !== "resolved")
-    ? new Date().toISOString()
-    : existing.resolved_at;
+  const resolvedAt = nextStatus === "resolved"
+    ? (existing.status === "resolved" && existing.resolved_at ? existing.resolved_at : new Date().toISOString())
+    : "";
 
   const responseTime = body.response_time != null
     ? body.response_time
     : (existing.response_time || liveElapsed);
 
-  const resolutionTime = body.resolution_time != null
-    ? body.resolution_time
-    : nextStatus === "resolved"
-      ? (existing.resolution_time || liveElapsed)
-      : 0;
+  const suppliedResolutionTime = Number(body.resolution_time);
+  const resolutionTime = nextStatus === "resolved"
+    ? (suppliedResolutionTime > 0 ? suppliedResolutionTime : Number(existing.resolution_time) || liveElapsed)
+    : 0;
 
   const slaMet = nextStatus === "resolved"
     ? checkSla(body.severity || existing.severity, resolutionTime)
@@ -248,10 +279,16 @@ export function getSummaryAnalytics(startDate?: string, endDate?: string) {
   const open = incidents.filter((incident) => incident.status === "open").length;
   const resolved = incidents.filter((incident) => incident.status === "resolved").length;
   const escalated = incidents.filter((incident) => incident.status === "escalated").length;
+  const active = incidents.filter((incident) => incident.status !== "resolved").length;
+  const approachingBreach = incidents.filter((incident) => incident.status !== "resolved" && incident.sla_status === "at_risk").length;
+  const breached = incidents.filter((incident) => incident.status !== "resolved" && incident.sla_status === "breached").length;
 
   const slaMet = incidents.filter((incident) => incident.sla_met === "met").length;
   const slaMissed = incidents.filter((incident) => incident.sla_met === "missed").length;
   const slaAtRisk = incidents.filter((incident) => incident.sla_met === "at_risk").length;
+  const slaUnknown = incidents.filter((incident) => incident.status === "resolved" && !incident.sla_met).length;
+  const classifiedResolved = slaMet + slaAtRisk + slaMissed;
+  const complianceRate = classifiedResolved > 0 ? Math.round((slaMet / classifiedResolved) * 100) : 0;
 
   const severityCounts = { P1: 0, P2: 0, P3: 0, P4: 0 };
   incidents.forEach((incident) => {
@@ -290,10 +327,14 @@ export function getSummaryAnalytics(startDate?: string, endDate?: string) {
   return {
     total,
     open,
+    active,
     resolved,
     resolved_today: resolvedToday,
     escalated,
-    sla_met: { met: slaMet, missed: slaMissed, at_risk: slaAtRisk },
+    approaching_breach: approachingBreach,
+    breached,
+    compliance_rate: complianceRate,
+    sla_met: { met: slaMet, missed: slaMissed, at_risk: slaAtRisk, unknown: slaUnknown },
     severity_counts: severityCounts,
     avg_mttr_minutes: avgMttr,
     created_today: createdToday,
@@ -342,30 +383,37 @@ export function getMttrAnalytics(days: number, startDate?: string, endDate?: str
 export function getSlaAnalytics(startDate?: string, endDate?: string) {
   const incidents = listIncidents(0).filter((incident) => isWithinDateRange(incident, startDate, endDate));
   const total = incidents.length;
+  const resolved = incidents.filter((incident) => incident.status === "resolved").length;
   const met = incidents.filter((incident) => incident.sla_met === "met").length;
   const missed = incidents.filter((incident) => incident.sla_met === "missed").length;
   const atRisk = incidents.filter((incident) => incident.sla_met === "at_risk").length;
-  const pending = incidents.filter((incident) => !incident.sla_met || incident.status !== "resolved").length;
+  const pending = incidents.filter((incident) => incident.status !== "resolved").length;
+  const unknown = incidents.filter((incident) => incident.status === "resolved" && !incident.sla_met).length;
 
   const bySeverity: Record<string, { met: number; missed: number; at_risk: number; total: number }> = {};
   incidents.forEach((incident) => {
     if (!bySeverity[incident.severity]) {
       bySeverity[incident.severity] = { met: 0, missed: 0, at_risk: 0, total: 0 };
     }
+    if (incident.status !== "resolved") return;
     bySeverity[incident.severity].total++;
     if (incident.sla_met === "met") bySeverity[incident.severity].met++;
     else if (incident.sla_met === "missed") bySeverity[incident.severity].missed++;
     else if (incident.sla_met === "at_risk") bySeverity[incident.severity].at_risk++;
   });
 
-  const complianceRate = total - pending > 0 ? Math.round((met / (total - pending)) * 100) : 0;
+  const classified = met + atRisk + missed;
+  const complianceRate = classified > 0 ? Math.round((met / classified) * 100) : 0;
 
   return {
     overall: {
       total,
+      resolved,
+      classified,
       met,
       missed,
       at_risk: atRisk,
+      unknown,
       pending,
       compliance_rate: complianceRate,
     },

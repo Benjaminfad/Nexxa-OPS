@@ -31,14 +31,11 @@ interface Incident {
   created_at: string;
   response_time: number;
   resolution_time: number;
+  elapsed_time: number;
+  sla_status: "healthy" | "at_risk" | "breached" | "met" | "missed" | "unknown";
+  sla_percentage: number;
+  sla_max_minutes: number;
 }
-
-const SLA = {
-  P1: { maxResolution: 240 },
-  P2: { maxResolution: 480 },
-  P3: { maxResolution: 4320 },
-  P4: { maxResolution: 10080 },
-};
 
 const SEV_COLORS: Record<string, string> = {
   P1: "bg-red-600 text-red-100 border-red-500/50",
@@ -53,24 +50,13 @@ const STATUS_COLORS: Record<string, string> = {
   escalated: "bg-red-500/15 text-red-400 border-red-500/30",
 };
 
-function getMttrWarning(incident: Incident): { warning: string; pct: number; severity: string } | null {
-  if (incident.status === "resolved") return null;
-  const sev = SLA[incident.severity as keyof typeof SLA];
-  if (!sev) return null;
-  const elapsed = Math.max(0, incident.resolution_time || 0);
-  const pct = sev.maxResolution > 0 ? (elapsed / sev.maxResolution) * 100 : 0;
-  if (pct < 80) return null;
-
-  return {
-    warning: `${formatDuration(elapsed)} elapsed`,
-    pct: Math.min(pct, 100),
-    severity: incident.severity,
-  };
-}
-
 function MttrWarningBadge({ incident }: { incident: Incident }) {
-  const warning = getMttrWarning(incident);
-  if (!warning) return <span className="text-xs text-slate-600">Healthy</span>;
+  if (incident.status === "resolved") {
+    const labels: Record<string, string> = { met: "Target met", at_risk: "Target missed", missed: "SLA breached" };
+    return <span className="text-xs text-slate-400">{labels[incident.sla_met] || "Unknown"}</span>;
+  }
+  if (incident.sla_status === "healthy") return <span className="text-xs text-slate-600">Healthy · {formatDuration(incident.elapsed_time || 0)}</span>;
+  if (!incident.sla_status) return <span className="text-xs text-slate-600">Healthy</span>;
 
   const colorMap: Record<string, string> = {
     P1: "bg-red-500/20 text-red-300 border-red-500/40",
@@ -80,9 +66,9 @@ function MttrWarningBadge({ incident }: { incident: Incident }) {
   };
 
   return (
-    <span className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs ${colorMap[warning.severity]}`}>
+    <span className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs ${colorMap[incident.severity]}`}>
       <AlertTriangle className="h-3 w-3" />
-      {warning.warning}
+      {incident.sla_status === "breached" ? "Breached" : "At risk"} · {formatDuration(incident.elapsed_time || 0)}
     </span>
   );
 }
@@ -176,7 +162,7 @@ export default function IncidentsListPage() {
   }
 
   const normalizedQuery = searchTerm.trim().toLowerCase();
-  const atRisk = incidents.filter((incident) => incident.status !== "resolved" && getMttrWarning(incident));
+  const atRisk = incidents.filter((incident) => incident.status !== "resolved" && ["at_risk", "breached"].includes(incident.sla_status));
 
   const filtered = useMemo(() => {
     return incidents.filter((incident) => {
