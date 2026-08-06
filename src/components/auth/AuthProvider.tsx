@@ -11,6 +11,7 @@ import {
 } from "@netlify/identity";
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { getEffectiveRole, roleCanRespond, type AppRole } from "@/lib/roles";
+import { getUserDisplayName } from "@/lib/user";
 
 type PasswordAction = { type: "invite"; token: string } | { type: "recovery" } | null;
 
@@ -19,13 +20,15 @@ interface AuthContextValue {
   role: AppRole;
   loading: boolean;
   error: string;
+  displayName: string;
   passwordAction: PasswordAction;
   canRespond: boolean;
   isAdmin: boolean;
   login: (email: string, password: string) => Promise<void>;
   logout: () => Promise<void>;
   sendRecovery: (email: string) => Promise<void>;
-  completePasswordAction: (password: string) => Promise<void>;
+  completePasswordAction: (password: string, fullName?: string) => Promise<void>;
+  updateDisplayName: (fullName: string) => Promise<void>;
   clearError: () => void;
 }
 
@@ -33,6 +36,12 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 
 function errorMessage(error: unknown) {
   return error instanceof Error ? error.message : "Authentication failed. Please try again.";
+}
+
+function cleanDisplayName(value: string) {
+  const name = value.trim().replace(/\s+/g, " ").slice(0, 80);
+  if (name.length < 2) throw new Error("Enter your full name.");
+  return name;
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
@@ -75,12 +84,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const role = getEffectiveRole(user?.roles, user?.role);
+  const displayName = getUserDisplayName(user);
 
   const value = useMemo<AuthContextValue>(() => ({
     user,
     role,
     loading,
     error,
+    displayName,
     passwordAction,
     canRespond: roleCanRespond(role),
     isAdmin: role === "admin",
@@ -111,19 +122,34 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         throw nextError;
       }
     },
-    async completePasswordAction(password) {
+    async completePasswordAction(password, fullName) {
       setError("");
       try {
         let nextUser: User;
         if (passwordAction?.type === "invite") {
+          const name = cleanDisplayName(fullName || "");
           const acceptedUser = await acceptInvite(passwordAction.token, password);
-          if (!acceptedUser.email) throw new Error("The invited account has no email address.");
-          nextUser = await identityLogin(acceptedUser.email, password);
+          nextUser = await updateUser({
+            data: { ...(acceptedUser.userMetadata || {}), full_name: name },
+          });
         } else {
           nextUser = await updateUser({ password });
         }
         setUser(nextUser);
         setPasswordAction(null);
+      } catch (nextError) {
+        setError(errorMessage(nextError));
+        throw nextError;
+      }
+    },
+    async updateDisplayName(fullName) {
+      setError("");
+      try {
+        const name = cleanDisplayName(fullName);
+        const nextUser = await updateUser({
+          data: { ...(user?.userMetadata || {}), full_name: name },
+        });
+        setUser(nextUser);
       } catch (nextError) {
         setError(errorMessage(nextError));
         throw nextError;

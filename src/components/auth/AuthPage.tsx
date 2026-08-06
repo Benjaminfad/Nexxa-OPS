@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { KeyRound, Loader2, LockKeyhole, Mail } from "lucide-react";
+import { KeyRound, Loader2, LockKeyhole, Mail, UserRound } from "lucide-react";
 import { Navigate } from "react-router-dom";
 import { useAuth } from "@/components/auth/AuthProvider";
 
@@ -9,6 +9,7 @@ export default function AuthPage() {
   const auth = useAuth();
   const [view, setView] = useState<View>("login");
   const [email, setEmail] = useState("");
+  const [fullName, setFullName] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [busy, setBusy] = useState(false);
@@ -25,6 +26,7 @@ export default function AuthPage() {
   if (auth.user && !auth.passwordAction) return <Navigate to="/" replace />;
 
   const isPasswordSetup = Boolean(auth.passwordAction);
+  const isInvite = auth.passwordAction?.type === "invite";
   const title = auth.passwordAction?.type === "invite"
     ? "Accept your invitation"
     : auth.passwordAction?.type === "recovery"
@@ -42,7 +44,7 @@ export default function AuthPage() {
       if (isPasswordSetup) {
         if (password.length < 8) throw new Error("Use at least 8 characters for your password.");
         if (password !== confirmPassword) throw new Error("Passwords do not match.");
-        await auth.completePasswordAction(password);
+        await auth.completePasswordAction(password, isInvite ? fullName : undefined);
       } else if (view === "forgot") {
         await auth.sendRecovery(email);
         setNotice("Check your email for a password reset link.");
@@ -89,6 +91,26 @@ export default function AuthPage() {
                   required
                   value={email}
                   onChange={(event) => setEmail(event.target.value)}
+                  className="w-full rounded-lg border border-slate-700 bg-slate-950/70 py-2.5 pl-10 pr-3 text-sm text-white outline-none focus:border-blue-500"
+                />
+              </div>
+            </label>
+          )}
+
+          {isInvite && (
+            <label className="block text-sm text-slate-300">
+              Full name
+              <div className="relative mt-1.5">
+                <UserRound className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
+                <input
+                  type="text"
+                  autoComplete="name"
+                  required
+                  minLength={2}
+                  maxLength={80}
+                  value={fullName}
+                  onChange={(event) => setFullName(event.target.value)}
+                  placeholder="Your full name"
                   className="w-full rounded-lg border border-slate-700 bg-slate-950/70 py-2.5 pl-10 pr-3 text-sm text-white outline-none focus:border-blue-500"
                 />
               </div>

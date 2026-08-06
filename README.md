@@ -90,10 +90,11 @@ In the frontend Netlify project:
 1. Enable Identity under **Project configuration > Identity**.
 2. Set registration to **Invite only** and leave email/password enabled.
 3. Invite each team member from the Identity users page.
-4. Assign one role per user: `viewer`, `responder`, or `admin`. A user without a recognized role is safely treated as a read-only viewer.
+4. Invitees enter their full name while accepting the invitation. Existing users can update their name from the profile card in the menu.
+5. Assign one role per user: `viewer`, `responder`, or `admin`. A user without a recognized role is safely treated as a read-only viewer.
 
 The separate API project must have `IDENTITY_SITE_URL=https://incident-op.netlify.app` and `FRONTEND_ORIGIN=https://incident-op.netlify.app` configured for all deploy contexts.
 
 ## Activity timeline
 
-The incident detail page shows the latest activity first, including the actor's email and role, timestamp, action, and safe field-change summaries. Existing incidents show a historical creation entry; new changes are attributed to the signed-in Identity user.
+The incident detail page shows the latest activity first, including the actor's display name and role, timestamp, action, and safe field-change summaries. Existing incidents show a historical creation entry; new changes are attributed to the signed-in Identity user.
