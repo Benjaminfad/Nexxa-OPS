@@ -56,7 +56,7 @@ npm run preview
 
 ## Environment Variables
 
-- `VITE_API_BASE_URL`: Base URL used by the frontend for API requests.
+- `VITE_API_BASE_URL`: Optional API base URL used only by the local Vite development server. Netlify production and deploy-preview builds use the same-origin `/api` proxy configured in `netlify.toml`.
 
 ## Core User Flow
 
@@ -78,8 +78,8 @@ Use this flow to validate the UI end-to-end:
 ## Deploy Notes (Frontend)
 
 - Hosted on Netlify.
-- Ensure frontend environment variables are configured in Netlify before deploy.
-- If API requests fail in production, verify `VITE_API_BASE_URL` and redeploy.
+- Production and deploy previews send API requests through the same-origin `/api` proxy.
+- Do not configure `VITE_API_BASE_URL` in Netlify; it is only for direct API access during local development.
 
 # Invite-only authentication
 

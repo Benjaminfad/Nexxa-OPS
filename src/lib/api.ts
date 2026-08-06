@@ -1,6 +1,9 @@
-const rawApiBase = (import.meta.env.VITE_API_BASE_URL || "").trim();
+const configuredApiBase = (import.meta.env.VITE_API_BASE_URL || "").trim();
 
-export const API_BASE_URL = rawApiBase.replace(/\/+$/, "");
+// Netlify deploys use the same-origin /api proxy so deploy previews do not need
+// to be allowlisted by the API's CORS policy. A direct API URL is only useful
+// for local Vite development.
+export const API_BASE_URL = import.meta.env.DEV ? configuredApiBase.replace(/\/+$/, "") : "";
 
 export function apiUrl(path: string) {
   const normalizedPath = path.startsWith("/") ? path : `/${path}`;
@@ -19,7 +22,7 @@ function getIdentityToken() {
 
 export function apiFetch(path: string, init: RequestInit = {}) {
   const headers = new Headers(init.headers);
-  if (API_BASE_URL && !headers.has("Authorization")) {
+  if (!headers.has("Authorization")) {
     const token = getIdentityToken();
     if (token) headers.set("Authorization", `Bearer ${token}`);
   }
