@@ -9,7 +9,7 @@ Production app:
 ## What This Frontend Covers
 
 - Dashboard summary for incident status and performance signals
-- Incident list with search, filters, pagination, and CSV export
+- Separate incident and service-request lists with search, filters, pagination, and CSV export
 - Incident detail view for notes, status updates, escalation actions, and authenticated activity history
 - Analytics page for SLA and MTTR tracking
 - In-app "How To Use" guide for onboarding and daily operations
@@ -61,7 +61,7 @@ npm run preview
 ## Core User Flow
 
 1. Open Dashboard to review active risk and summary metrics.
-2. Go to Incidents to search/filter and open a record.
+2. Go to Incidents for operational issues or Requests for service work, then search/filter and open a record.
 3. Update incident status, add notes, and escalate if required.
 4. Review Analytics to validate response quality trends.
 
@@ -98,3 +98,7 @@ The separate API project must have `IDENTITY_SITE_URL=https://incident-op.netlif
 ## Activity timeline
 
 The incident detail page shows the latest activity first, including the actor's display name and role, timestamp, action, and safe field-change summaries. Existing incidents show a historical creation entry; new changes are attributed to the signed-in Identity user.
+
+## Incidents and requests
+
+Operational incidents and service requests have dedicated navigation, create, list, detail, and export flows. Requests retain priority and duration tracking but are excluded from incident SLA, MTTR, severity, and compliance reporting.

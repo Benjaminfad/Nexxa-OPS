@@ -33,7 +33,7 @@ interface Incident {
   response_time: number;
   resolution_time: number;
   elapsed_time: number;
-  sla_status: "healthy" | "at_risk" | "breached" | "met" | "missed" | "unknown";
+  sla_status: "healthy" | "at_risk" | "breached" | "met" | "missed" | "unknown" | "not_applicable";
   sla_percentage: number;
   sla_max_minutes: number;
 }
@@ -103,8 +103,12 @@ function TypeBadge({ category }: { category: string }) {
   );
 }
 
-export default function IncidentsListPage() {
+export default function IncidentsListPage({ category = "issue" }: { category?: "issue" | "request" }) {
   const { canRespond, isAdmin } = useAuth();
+  const isRequestView = category === "request";
+  const singularLabel = isRequestView ? "request" : "incident";
+  const pluralLabel = isRequestView ? "Requests" : "Incidents";
+  const basePath = isRequestView ? "/requests" : "/incidents";
   const [incidents, setIncidents] = useState<Incident[]>([]);
   const [loading, setLoading] = useState(true);
   const [filtering, setFiltering] = useState(false);
@@ -123,7 +127,7 @@ export default function IncidentsListPage() {
 
   useEffect(() => {
     fetchIncidents();
-  }, []);
+  }, [category]);
 
   useEffect(() => {
     setSearchInput(searchTerm);
@@ -151,7 +155,7 @@ export default function IncidentsListPage() {
 
   function fetchIncidents() {
     setLoading(true);
-    apiFetch("/api/incidents")
+    apiFetch(`/api/incidents?category=${category}`)
       .then((r) => r.json())
       .then((d) => {
         setIncidents((d.incidents || []).map(withRememberedIncidentCategory));
@@ -219,7 +223,7 @@ export default function IncidentsListPage() {
     <div className="space-y-5">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-white">Incidents</h1>
+          <h1 className="text-2xl font-bold text-white">{pluralLabel}</h1>
           <p className="text-xs text-slate-500 mt-1">
             {filtered.length} result{filtered.length === 1 ? "" : "s"}
             {normalizedQuery ? ` for "${searchTerm}"` : ""}
@@ -229,23 +233,23 @@ export default function IncidentsListPage() {
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
-            onClick={() => void downloadCsv("/api/incidents/export", `incidents-${new Date().toISOString().split("T")[0]}.csv`)}
+            onClick={() => void downloadCsv(`/api/incidents/export?category=${category}`, `${isRequestView ? "requests" : "incidents"}-${new Date().toISOString().split("T")[0]}.csv`)}
             className="flex items-center gap-2 rounded-lg bg-slate-800 px-3 py-2 text-sm font-medium text-slate-200 ring-1 ring-slate-700/70 transition-colors hover:bg-slate-700"
           >
             <Download className="w-4 h-4" />
             Export CSV
           </button>
           {canRespond && <Link
-            to="/incidents/new"
+            to={`${basePath}/new`}
             className="flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-blue-500"
           >
             <Plus className="w-4 h-4" />
-            New Incident
+            New {isRequestView ? "Request" : "Incident"}
           </Link>}
         </div>
       </div>
 
-      {breached.length > 0 && (
+      {!isRequestView && breached.length > 0 && (
         <div className="flex flex-col gap-3 rounded-xl border border-red-500/30 bg-red-950/20 px-4 py-3 sm:flex-row sm:items-center">
           <AlertTriangle className="w-5 h-5 text-red-400 shrink-0" />
           <div className="flex-1">
@@ -269,7 +273,7 @@ export default function IncidentsListPage() {
         </div>
       )}
 
-      {approachingBreach.length > 0 && (
+      {!isRequestView && approachingBreach.length > 0 && (
         <div className="flex flex-col gap-3 rounded-xl border border-amber-500/30 bg-amber-950/20 px-4 py-3 sm:flex-row sm:items-center">
           <AlertTriangle className="w-5 h-5 text-amber-400 shrink-0" />
           <div className="flex-1">
@@ -368,8 +372,8 @@ export default function IncidentsListPage() {
         </div>
       ) : filtered.length === 0 ? (
         <div className="rounded-xl border border-slate-700/50 bg-slate-900/30 py-16 text-center text-slate-500">
-          <p>No incidents found.</p>
-          {canRespond && <Link to="/incidents/new" className="text-blue-400 hover:underline mt-2 inline-block">Create the first one</Link>}
+          <p>No {pluralLabel.toLowerCase()} found.</p>
+          {canRespond && <Link to={`${basePath}/new`} className="text-blue-400 hover:underline mt-2 inline-block">Create the first one</Link>}
         </div>
       ) : (
         <>
@@ -378,7 +382,7 @@ export default function IncidentsListPage() {
               <div key={incident.id} className="rounded-xl border border-slate-700/50 bg-slate-800/40 p-3 shadow-lg shadow-slate-950/20 space-y-3">
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
-                    <Link to={`/incidents/${incident.id}`} className="block truncate text-sm font-medium text-slate-100 hover:text-white">
+                    <Link to={`${basePath}/${incident.id}`} className="block truncate text-sm font-medium text-slate-100 hover:text-white">
                       {incident.description}
                     </Link>
                     <p className="mt-1 text-xs text-slate-500">
@@ -396,7 +400,9 @@ export default function IncidentsListPage() {
                   </span>
                 </div>
                 <div className="flex items-center justify-between gap-2">
-                  <SlaStatusBadge incident={incident} />
+                  {isRequestView
+                    ? <span className="text-xs text-slate-500">{incident.status === "resolved" ? "Completed" : "Elapsed"} · {formatDuration(incident.status === "resolved" ? incident.resolution_time : incident.elapsed_time)}</span>
+                    : <SlaStatusBadge incident={incident} />}
                 </div>
                 <div className="flex items-center justify-between">
                   <span className="text-xs text-slate-500">{incident.date}</span>
@@ -420,7 +426,7 @@ export default function IncidentsListPage() {
                     <button
                       onClick={() => setConfirmDelete(incident.id)}
                       className="rounded p-1.5 text-slate-500 transition-colors hover:bg-slate-700/50 hover:text-red-400"
-                      title="Delete incident"
+                      title={`Delete ${singularLabel}`}
                     >
                       <Trash2 className="w-4 h-4" />
                     </button>
@@ -441,7 +447,7 @@ export default function IncidentsListPage() {
                   <th className="px-3 py-3 text-left text-xs font-semibold uppercase text-slate-400">Owner</th>
                   <th className="px-3 py-3 text-left text-xs font-semibold uppercase text-slate-400">Date</th>
                   <th className="px-3 py-3 text-left text-xs font-semibold uppercase text-slate-400">Status</th>
-                  <th className="px-3 py-3 text-left text-xs font-semibold uppercase text-slate-400">MTTR</th>
+                  <th className="px-3 py-3 text-left text-xs font-semibold uppercase text-slate-400">{isRequestView ? "Duration" : "MTTR"}</th>
                   <th className="px-3 py-3 text-right text-xs font-semibold uppercase text-slate-400">Actions</th>
                 </tr>
               </thead>
@@ -454,7 +460,7 @@ export default function IncidentsListPage() {
                       </span>
                     </td>
                     <td className="px-3 py-3">
-                      <Link to={`/incidents/${incident.id}`} className="text-sm text-slate-200 transition-colors hover:text-white">
+                      <Link to={`${basePath}/${incident.id}`} className="text-sm text-slate-200 transition-colors hover:text-white">
                         {incident.description}
                       </Link>
                     </td>
@@ -468,7 +474,9 @@ export default function IncidentsListPage() {
                       </span>
                     </td>
                     <td className="px-3 py-3">
-                      <SlaStatusBadge incident={incident} />
+                      {isRequestView
+                        ? <span className="text-xs text-slate-400">{formatDuration(incident.status === "resolved" ? incident.resolution_time : incident.elapsed_time)}</span>
+                        : <SlaStatusBadge incident={incident} />}
                     </td>
                     <td className="px-3 py-3 text-right">
                       {isAdmin && (confirmDelete === incident.id ? (
@@ -492,7 +500,7 @@ export default function IncidentsListPage() {
                         <button
                           onClick={() => setConfirmDelete(incident.id)}
                           className="rounded p-1.5 text-slate-500 transition-colors hover:bg-slate-700/50 hover:text-red-400"
-                          title="Delete incident"
+                          title={`Delete ${singularLabel}`}
                         >
                           <Trash2 className="w-4 h-4" />
                         </button>

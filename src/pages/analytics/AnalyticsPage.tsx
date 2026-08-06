@@ -74,7 +74,7 @@ export default function AnalyticsPage() {
       <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
         <div>
           <h1 className="text-2xl font-bold text-white">Analytics</h1>
-          <p className="text-slate-400 text-sm mt-1">MTTR trends and SLA compliance</p>
+          <p className="text-slate-400 text-sm mt-1">Operational incident MTTR and SLA compliance. Service requests are excluded.</p>
         </div>
         <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
           <label className="text-xs text-slate-400">

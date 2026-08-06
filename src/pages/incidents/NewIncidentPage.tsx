@@ -1,16 +1,20 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { ArrowLeft, AlertCircle, AlertTriangle, ClipboardList } from "lucide-react";
+import { ArrowLeft, AlertTriangle, ClipboardList } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import { rememberIncidentCategory } from "@/lib/incident-category";
 
-export default function NewIncidentPage() {
+export default function NewIncidentPage({ category = "issue" }: { category?: "issue" | "request" }) {
   const navigate = useNavigate();
+  const isRequest = category === "request";
+  const label = isRequest ? "Request" : "Incident";
+  const listPath = isRequest ? "/requests" : "/incidents";
+  const HeaderIcon = isRequest ? ClipboardList : AlertTriangle;
   const [loading, setLoading] = useState(false);
   const [form, setForm] = useState({
     date: new Date().toISOString().split("T")[0],
     description: "",
-    category: "issue",
+    category,
     severity: "P3",
     module: "",
     impact: "",
@@ -29,12 +33,12 @@ export default function NewIncidentPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ ...form, type: form.category }),
       });
-      if (!res.ok) throw new Error("Failed to create incident");
+      if (!res.ok) throw new Error(`Failed to create ${label.toLowerCase()}`);
       const data = await res.json();
       rememberIncidentCategory(data.incident?.id, form.category);
-      navigate(`/incidents/${data.incident.id}`);
+      navigate(`${listPath}/${data.incident.id}`);
     } catch {
-      setError("Failed to create incident. Please try again.");
+      setError(`Failed to create ${label.toLowerCase()}. Please try again.`);
       setLoading(false);
     }
   }
@@ -47,12 +51,12 @@ export default function NewIncidentPage() {
 
       <div className="bg-slate-800/40 border border-slate-700/50 rounded-xl p-6">
         <div className="flex items-center gap-3 mb-6">
-          <div className="w-10 h-10 rounded-xl bg-red-500/15 flex items-center justify-center">
-            <AlertTriangle className="w-5 h-5 text-red-400" />
+          <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${isRequest ? "bg-cyan-500/15" : "bg-red-500/15"}`}>
+            <HeaderIcon className={`w-5 h-5 ${isRequest ? "text-cyan-400" : "text-red-400"}`} />
           </div>
           <div>
-            <h1 className="text-lg font-bold text-white">New Incident</h1>
-            <p className="text-sm text-slate-400">Log a new operational incident</p>
+            <h1 className="text-lg font-bold text-white">New {label}</h1>
+            <p className="text-sm text-slate-400">{isRequest ? "Track a new service request" : "Log a new operational incident"}</p>
           </div>
         </div>
 
@@ -61,7 +65,7 @@ export default function NewIncidentPage() {
             <div className="p-3 bg-red-500/10 border border-red-500/20 rounded-lg text-sm text-red-400">{error}</div>
           )}
 
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
               <label className="block text-xs font-medium text-slate-400 mb-1.5">Date</label>
               <input
@@ -72,32 +76,7 @@ export default function NewIncidentPage() {
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-400 mb-1.5">Type *</label>
-              <div className="grid grid-cols-2 gap-2">
-                {[
-                  { value: "issue", label: "Issues", icon: AlertCircle },
-                  { value: "request", label: "Requests", icon: ClipboardList },
-                ].map((item) => (
-                  <button
-                    key={item.value}
-                    type="button"
-                    onClick={() => setForm({ ...form, category: item.value })}
-                    className={`inline-flex items-center justify-center gap-1.5 rounded-lg border px-2.5 py-2 text-xs font-medium transition-colors ${
-                      form.category === item.value
-                        ? item.value === "request"
-                          ? "border-cyan-500/40 bg-cyan-500/15 text-cyan-200"
-                          : "border-amber-500/40 bg-amber-500/15 text-amber-200"
-                        : "border-slate-700/50 bg-slate-900/60 text-slate-400 hover:text-slate-200"
-                    }`}
-                  >
-                    <item.icon className="h-3.5 w-3.5" />
-                    {item.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-            <div>
-              <label className="block text-xs font-medium text-slate-400 mb-1.5">Severity *</label>
+              <label className="block text-xs font-medium text-slate-400 mb-1.5">{isRequest ? "Priority" : "Severity"} *</label>
               <select
                 value={form.severity}
                 onChange={e => setForm({ ...form, severity: e.target.value })}
@@ -117,7 +96,7 @@ export default function NewIncidentPage() {
               rows={3}
               value={form.description}
               onChange={e => setForm({ ...form, description: e.target.value })}
-              placeholder="What happened? Be specific."
+              placeholder={isRequest ? "What is being requested? Be specific." : "What happened? Be specific."}
               className="w-full px-3 py-2 bg-slate-900/60 border border-slate-700/50 rounded-lg text-sm text-slate-200 placeholder-slate-600 focus:outline-none focus:border-blue-500/50 resize-none"
             />
           </div>
@@ -146,12 +125,12 @@ export default function NewIncidentPage() {
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-slate-400 mb-1.5">Business Impact</label>
+            <label className="block text-xs font-medium text-slate-400 mb-1.5">{isRequest ? "Request Context" : "Business Impact"}</label>
             <textarea
               rows={2}
               value={form.impact}
               onChange={e => setForm({ ...form, impact: e.target.value })}
-              placeholder="Who is affected? How many users? Revenue impact?"
+              placeholder={isRequest ? "Why is this needed? Who requested it?" : "Who is affected? How many users? Revenue impact?"}
               className="w-full px-3 py-2 bg-slate-900/60 border border-slate-700/50 rounded-lg text-sm text-slate-200 placeholder-slate-600 focus:outline-none focus:border-blue-500/50 resize-none"
             />
           </div>
@@ -169,7 +148,7 @@ export default function NewIncidentPage() {
               disabled={loading}
               className="px-5 py-2 bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white rounded-lg text-sm font-medium transition-colors"
             >
-              {loading ? "Creating..." : "Create Incident"}
+              {loading ? "Creating..." : `Create ${label}`}
             </button>
           </div>
         </form>

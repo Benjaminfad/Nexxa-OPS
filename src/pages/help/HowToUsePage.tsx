@@ -7,8 +7,8 @@ const STEPS = [
     body: "Use Dashboard to spot active risk quickly: open incidents, average MTTR, and SLA trend.",
   },
   {
-    title: "Open Incidents",
-    body: "Filter by status, search by owner/module/description, and open an incident row to work the ticket.",
+    title: "Open Incidents or Requests",
+    body: "Use Incidents for operational failures and Requests for service work, then filter by status or search by owner, module, and description.",
   },
   {
     title: "Take Action in Detail View",
@@ -80,7 +80,7 @@ export default function HowToUsePage() {
             <Workflow className="w-4 h-4" />
             <p className="text-xs font-semibold uppercase tracking-wide">Primary Flow</p>
           </div>
-          <p className="text-sm text-slate-300">{"Dashboard -> Incidents -> Detail Actions -> Analytics"}</p>
+          <p className="text-sm text-slate-300">{"Dashboard -> Incidents or Requests -> Detail Actions"}</p>
         </div>
         <div className="rounded-xl border border-slate-700/50 bg-slate-800/40 p-4">
           <div className="flex items-center gap-2 mb-2 text-amber-300">

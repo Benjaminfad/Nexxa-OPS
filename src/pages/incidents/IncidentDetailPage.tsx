@@ -4,11 +4,7 @@ import { ArrowLeft, Clock, CheckCircle, AlertCircle, AlertTriangle, Save, Trash2
 import { apiFetch } from "@/lib/api";
 import { useAuth } from "@/components/auth/AuthProvider";
 import ActivityTimeline, { type IncidentActivity } from "@/components/incidents/ActivityTimeline";
-import {
-  normalizeIncidentCategory,
-  rememberIncidentCategory,
-  withRememberedIncidentCategory,
-} from "@/lib/incident-category";
+import { withRememberedIncidentCategory } from "@/lib/incident-category";
 import { formatDuration } from "@/lib/time";
 
 interface Incident {
@@ -24,7 +20,7 @@ interface Incident {
   resolution_time: number;
   elapsed_time: number;
   sla_met: string;
-  sla_status: "healthy" | "at_risk" | "breached" | "met" | "missed" | "unknown";
+  sla_status: "healthy" | "at_risk" | "breached" | "met" | "missed" | "unknown" | "not_applicable";
   sla_percentage: number;
   sla_max_minutes: number;
   escalation_summary: string;
@@ -43,14 +39,6 @@ const SEV_COLORS: Record<string, string> = {
   P4: "bg-green-600/80 text-green-100 border-green-500/50",
 };
 
-function toCategoryValue(category: string) {
-  return normalizeIncidentCategory(category);
-}
-
-function categoryLabel(category: string) {
-  return category === "request" || category === "requests" ? "Requests" : "Issues";
-}
-
 function TypeBadge({ category }: { category: string }) {
   const isRequest = category === "request" || category === "requests";
   const Icon = isRequest ? ClipboardList : AlertCircle;
@@ -67,7 +55,7 @@ function TypeBadge({ category }: { category: string }) {
 }
 
 function getMttrProgress(incident: Incident): { pct: number; elapsed: number; max: number } | null {
-  if (incident.status === "resolved") return null;
+  if (incident.category === "request" || incident.status === "resolved") return null;
   const max = incident.sla_max_minutes || 0;
   const elapsed = incident.elapsed_time || 0;
   return { pct: Math.min(incident.sla_percentage || (max > 0 ? (elapsed / max) * 100 : 0), 100), elapsed, max };
@@ -86,7 +74,6 @@ export default function IncidentDetailPage() {
   const [notes, setNotes] = useState("");
   const [escalationNote, setEscalationNote] = useState("");
   const [editStatus, setEditStatus] = useState("");
-  const [editCategory, setEditCategory] = useState("issue");
   const [notifying, setNotifying] = useState(false);
   const [notifySuccess, setNotifySuccess] = useState(false);
   const [notifyError, setNotifyError] = useState("");
@@ -119,7 +106,6 @@ export default function IncidentDetailPage() {
         setIncident(nextIncident);
         setNotes(nextIncident?.notes || "");
         setEditStatus(nextIncident?.status || "");
-        setEditCategory(toCategoryValue(nextIncident?.category || "issue"));
         setLoading(false);
       })
       .catch(() => setLoading(false));
@@ -128,28 +114,21 @@ export default function IncidentDetailPage() {
   async function handleSave(statusOverride?: string) {
     if (!incident) return;
     const nextStatus = statusOverride || editStatus;
-    rememberIncidentCategory(incident.id, editCategory);
     setSaving(true);
     await apiFetch(`/api/incidents/${incident.id}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         status: nextStatus,
-        category: editCategory,
-        type: editCategory,
         notes,
       }),
     });
     // Refresh
     const r = await apiFetch(`/api/incidents/${incident.id}`);
     const d = await r.json();
-    const nextIncident = withRememberedIncidentCategory({
-      ...d.incident,
-      category: d.incident?.category || editCategory,
-    });
+    const nextIncident = withRememberedIncidentCategory(d.incident);
     setIncident(nextIncident);
     setEditStatus(nextIncident?.status || "");
-    setEditCategory(toCategoryValue(nextIncident?.category || editCategory));
     await loadActivity(incident.id);
     setSaving(false);
   }
@@ -175,7 +154,7 @@ export default function IncidentDetailPage() {
     if (!incident) return;
     setDeleting(true);
     await apiFetch(`/api/incidents/${incident.id}`, { method: "DELETE" });
-    navigate("/incidents");
+    navigate(incident.category === "request" ? "/requests" : "/incidents");
   }
 
   async function handleToggleClientNotified() {
@@ -221,8 +200,10 @@ export default function IncidentDetailPage() {
   }
 
   if (loading) return <div className="h-64 flex items-center justify-center"><div className="w-8 h-8 border-2 border-blue-500 border-t-transparent rounded-full animate-spin" /></div>;
-  if (!incident) return <div className="text-slate-400">Incident not found</div>;
+  if (!incident) return <div className="text-slate-400">Record not found</div>;
 
+  const isRequest = incident.category === "request";
+  const recordLabel = isRequest ? "request" : "incident";
   const mttr = getMttrProgress(incident);
   const canResolve = canRespond && (incident.status === "open" || incident.status === "escalated");
   const canEscalate = canRespond && incident.status === "open";
@@ -230,7 +211,7 @@ export default function IncidentDetailPage() {
   return (
     <div className="max-w-3xl mx-auto space-y-5">
       <button onClick={() => navigate(-1)} className="flex items-center gap-2 text-slate-400 hover:text-slate-200 text-sm transition-colors">
-        <ArrowLeft className="w-4 h-4" /> Back to Incidents
+        <ArrowLeft className="w-4 h-4" /> Back to {isRequest ? "Requests" : "Incidents"}
       </button>
 
       {/* Header */}
@@ -272,28 +253,6 @@ export default function IncidentDetailPage() {
               }
               {incident.client_notified ? "Notified" : "Not Notified"}
             </button>}
-            {canRespond && <div className="inline-flex rounded-lg border border-slate-700/70 bg-slate-900/50 p-1">
-              {[
-                { value: "issue", label: "Issues", icon: AlertCircle },
-                { value: "request", label: "Requests", icon: ClipboardList },
-              ].map((item) => (
-                <button
-                  key={item.value}
-                  type="button"
-                  onClick={() => setEditCategory(item.value)}
-                  className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
-                    editCategory === item.value
-                      ? item.value === "request"
-                        ? "bg-cyan-500/15 text-cyan-200"
-                        : "bg-amber-500/15 text-amber-200"
-                      : "text-slate-400 hover:text-slate-200"
-                  }`}
-                >
-                  <item.icon className="h-3.5 w-3.5" />
-                  {item.label}
-                </button>
-              ))}
-            </div>}
             {canRespond ? <select
               value={editStatus}
               onChange={e => setEditStatus(e.target.value)}
@@ -339,7 +298,7 @@ export default function IncidentDetailPage() {
 
         {incident.impact && (
           <div className="mt-3 p-3 bg-slate-900/60 rounded-lg">
-            <p className="text-xs text-slate-500 mb-1">Business Impact</p>
+            <p className="text-xs text-slate-500 mb-1">{isRequest ? "Request Context" : "Business Impact"}</p>
             <p className="text-sm text-slate-300">{incident.impact}</p>
           </div>
         )}
@@ -442,7 +401,7 @@ export default function IncidentDetailPage() {
             className="flex items-center gap-2 px-4 py-2 bg-transparent hover:bg-red-900/20 border border-slate-700 hover:border-red-500/30 text-slate-400 hover:text-red-400 rounded-lg text-sm font-medium transition-colors"
           >
             <Trash2 className="w-4 h-4" />
-            {deleting ? "Deleting..." : "Delete Incident"}
+            {deleting ? "Deleting..." : `Delete ${isRequest ? "Request" : "Incident"}`}
           </button>}
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
             {canResolve && (
@@ -471,7 +430,7 @@ export default function IncidentDetailPage() {
         </div>
       </div> : (
         <div className="rounded-xl border border-slate-700/50 bg-slate-800/40 p-4 text-sm text-slate-400">
-          You have viewer access. Incident updates are read-only.
+          You have viewer access. {isRequest ? "Request" : "Incident"} updates are read-only.
         </div>
       )}
 
@@ -484,7 +443,7 @@ export default function IncidentDetailPage() {
                   <Trash2 className="h-5 w-5" />
                 </div>
                 <div>
-                  <h2 className="text-base font-semibold text-white">Delete incident?</h2>
+                  <h2 className="text-base font-semibold text-white">Delete {recordLabel}?</h2>
                   <p className="mt-1 text-sm text-slate-400">This action cannot be undone.</p>
                 </div>
               </div>
@@ -500,7 +459,7 @@ export default function IncidentDetailPage() {
 
             <div className="space-y-4 px-5 py-5">
               <div className="rounded-xl border border-slate-800 bg-slate-950/50 p-3">
-                <p className="text-xs font-medium uppercase tracking-wide text-slate-500">Incident</p>
+                <p className="text-xs font-medium uppercase tracking-wide text-slate-500">{recordLabel}</p>
                 <p className="mt-1 line-clamp-2 text-sm font-medium text-slate-100">{incident.description}</p>
                 <p className="mt-2 text-xs text-slate-500">
                   #{incident.id} - {incident.severity} - {incident.status}
@@ -521,7 +480,7 @@ export default function IncidentDetailPage() {
                   className="inline-flex items-center justify-center gap-2 rounded-lg bg-red-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-red-500 disabled:opacity-60"
                 >
                   {deleting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
-                  {deleting ? "Deleting..." : "Delete Incident"}
+                  {deleting ? "Deleting..." : `Delete ${isRequest ? "Request" : "Incident"}`}
                 </button>
               </div>
             </div>

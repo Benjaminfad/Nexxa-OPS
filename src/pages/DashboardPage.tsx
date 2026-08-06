@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { AlertCircle, AlertTriangle, CheckCircle, TrendingUp, Clock, Plus } from "lucide-react";
+import { AlertCircle, AlertTriangle, CheckCircle, TrendingUp, Clock, Plus, ClipboardList } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { withRememberedIncidentCategory } from "@/lib/incident-category";
@@ -20,6 +20,7 @@ interface Summary {
   severity_counts: Record<string, number>;
   avg_mttr_minutes: number;
   created_today: number;
+  request_counts?: { total: number; open: number; active: number; resolved: number; escalated: number; created_today: number };
   recent_activity: { id: string; description: string; category: string; severity: string; status: string; date: string }[];
 }
 
@@ -33,29 +34,17 @@ const SEV_COLORS: Record<string, string> = {
 export default function DashboardPage() {
   const { canRespond } = useAuth();
   const [data, setData] = useState<Summary | null>(null);
-  const [resolvedTodayCount, setResolvedTodayCount] = useState(0);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     setLoading(true);
-    Promise.all([
-      apiFetch("/api/analytics/summary").then(r => r.json()),
-      apiFetch("/api/incidents").then(r => r.json()).catch(() => ({ incidents: [] })),
-    ])
-      .then(([summary, incidentPayload]) => {
-        const today = new Date().toISOString().split("T")[0];
-        const resolvedToday = (incidentPayload.incidents || []).filter((incident: any) => {
-          if (incident.status !== "resolved") return false;
-          const resolvedDate = incident.resolved_at
-            ? String(incident.resolved_at).split("T")[0].split(" ")[0]
-            : "";
-          return resolvedDate === today || incident.date === today;
-        }).length;
+    apiFetch("/api/analytics/summary")
+      .then(r => r.json())
+      .then((summary) => {
         setData({
           ...summary,
           recent_activity: (summary.recent_activity || []).map(withRememberedIncidentCategory),
         });
-        setResolvedTodayCount(resolvedToday);
         setLoading(false);
       })
       .catch(() => setLoading(false));
@@ -101,8 +90,16 @@ export default function DashboardPage() {
       href: "/incidents?status=unresolved",
     },
     {
+      label: "Open Requests",
+      value: data.request_counts?.active ?? 0,
+      icon: ClipboardList,
+      color: "text-cyan-400",
+      bg: "bg-cyan-500/10 border-cyan-500/20",
+      href: "/requests?status=unresolved",
+    },
+    {
       label: "Resolved Today",
-      value: Math.max(data.resolved_today ?? 0, resolvedTodayCount),
+      value: data.resolved_today ?? 0,
       icon: CheckCircle,
       color: "text-green-400",
       bg: "bg-green-500/10 border-green-500/20",
@@ -135,10 +132,17 @@ export default function DashboardPage() {
         <div>
           <h1 className="text-2xl font-bold text-white">Operations Dashboard</h1>
           <p className="text-slate-400 text-sm mt-1">
-            {data.total} total incidents - {data.resolved} resolved - {data.created_today} created today
+            {data.total} incidents - {data.resolved} resolved - {data.request_counts?.total ?? 0} requests
           </p>
         </div>
-        {canRespond && <div>
+        {canRespond && <div className="flex flex-wrap gap-2">
+          <Link
+            to="/requests/new"
+            className="flex items-center justify-center gap-2 rounded-lg bg-slate-800 px-4 py-2 text-sm font-medium text-cyan-200 ring-1 ring-cyan-500/25 transition-colors hover:bg-slate-700"
+          >
+            <ClipboardList className="w-4 h-4" />
+            New Request
+          </Link>
           <Link
             to="/incidents/new"
             className="flex items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-blue-500"
@@ -150,7 +154,7 @@ export default function DashboardPage() {
       </div>
 
       {/* Stat Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-3 md:gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-7 gap-3 md:gap-4">
         {statCards.map(card => (
           <Link
             key={card.label}
@@ -197,13 +201,13 @@ export default function DashboardPage() {
         <div className="bg-slate-800/40 border border-slate-700/50 rounded-xl p-4 md:p-5">
           <h2 className="text-sm font-semibold text-slate-300 mb-4">Recent Activity</h2>
           {data.recent_activity.length === 0 ? (
-            <p className="text-slate-500 text-sm">No incidents yet.</p>
+            <p className="text-slate-500 text-sm">No activity yet.</p>
           ) : (
             <div className="space-y-2">
               {data.recent_activity.map(incident => (
                 <Link
                   key={incident.id}
-                  to={`/incidents/${incident.id}`}
+                  to={`${incident.category === "request" ? "/requests" : "/incidents"}/${incident.id}`}
                   className="flex items-center gap-3 p-2 rounded-lg hover:bg-slate-700/30 transition-colors group"
                 >
                   <span className={`text-xs font-bold w-8 px-1.5 py-0.5 rounded shrink-0 ${SEV_COLORS[incident.severity]}`}>
@@ -213,7 +217,7 @@ export default function DashboardPage() {
                     <p className="text-sm text-slate-200 truncate group-hover:text-white transition-colors">
                       {incident.description}
                     </p>
-                    <p className="text-xs text-slate-500 capitalize">{incident.category} - {incident.date}</p>
+                    <p className="text-xs text-slate-500 capitalize">{incident.category === "request" ? "Request" : "Incident"} - {incident.date}</p>
                   </div>
                   <span className={`text-xs px-2 py-0.5 rounded-full shrink-0 ${
                     incident.status === "open" ? "bg-amber-500/20 text-amber-400" :

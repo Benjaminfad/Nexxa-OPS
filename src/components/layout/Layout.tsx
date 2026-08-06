@@ -3,6 +3,7 @@ import { Outlet, NavLink } from "react-router-dom";
 import {
   LayoutDashboard,
   AlertCircle,
+  ClipboardList,
   BarChart3,
   BookOpen,
   CircleHelp,
@@ -27,6 +28,7 @@ export default function Layout() {
   const navItems = [
     { to: "/", icon: LayoutDashboard, label: "Dashboard" },
     { to: "/incidents", icon: AlertCircle, label: "Incidents" },
+    { to: "/requests", icon: ClipboardList, label: "Requests" },
     { to: "/analytics", icon: BarChart3, label: "Analytics" },
     { to: "/playbook", icon: BookOpen, label: "Playbook" },
     { to: "/how-to-use", icon: CircleHelp, label: "How To Use" },
