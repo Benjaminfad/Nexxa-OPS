@@ -7,6 +7,7 @@ import {
   PlusCircle,
   TrendingUp,
 } from "lucide-react";
+import { displayNameFromEmail } from "@/lib/user";
 
 export interface IncidentActivity {
   action: string;
@@ -18,6 +19,7 @@ export interface IncidentActivity {
     to?: string;
   }>;
   actor_id: string;
+  actor_name: string;
   actor_email: string;
   actor_role: string;
   created_at: string;
@@ -88,6 +90,7 @@ export default function ActivityTimeline({ activity, loading, error }: ActivityT
         <ol className="space-y-0">
           {activity.map((entry, index) => {
             const Icon = activityIcon(entry.action);
+            const actorName = entry.actor_name || displayNameFromEmail(entry.actor_email) || "System";
             return (
               <li key={`${entry.created_at}-${entry.action}-${index}`} className="relative flex gap-3 pb-5 last:pb-0">
                 {index < activity.length - 1 && (
@@ -104,7 +107,7 @@ export default function ActivityTimeline({ activity, loading, error }: ActivityT
                     </time>
                   </div>
                   <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-slate-500">
-                    <span className="truncate text-slate-400">{entry.actor_email || "System"}</span>
+                    <span className="truncate text-slate-400">{actorName}</span>
                     <span aria-hidden="true">·</span>
                     <span className="rounded bg-slate-800 px-1.5 py-0.5 capitalize text-slate-400">
                       {entry.actor_role || "system"}

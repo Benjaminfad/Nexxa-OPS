@@ -14,11 +14,15 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import { useAuth } from "@/components/auth/AuthProvider";
+import ProfileDialog from "@/components/auth/ProfileDialog";
+import { getUserInitial } from "@/lib/user";
 
 export default function Layout() {
-  const { user, role, logout } = useAuth();
+  const { user, role, displayName, logout } = useAuth();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [profileOpen, setProfileOpen] = useState(false);
+  const userInitial = getUserInitial(user);
 
   const navItems = [
     { to: "/", icon: LayoutDashboard, label: "Dashboard" },
@@ -80,14 +84,27 @@ export default function Layout() {
           ))}
         </nav>
         <div className="mt-auto border-t border-slate-800/60 p-3">
-          {!sidebarCollapsed && (
-            <div className="mb-2 min-w-0 rounded-lg bg-slate-900/70 px-3 py-2">
-              <p className="truncate text-xs text-slate-300">{user?.email}</p>
-              <p className="mt-1 flex items-center gap-1 text-xs capitalize text-blue-300">
-                <ShieldCheck className="h-3.5 w-3.5" /> {role}
-              </p>
-            </div>
-          )}
+          <button
+            type="button"
+            onClick={() => setProfileOpen(true)}
+            title={sidebarCollapsed ? `${displayName} — edit profile` : "Edit profile name"}
+            className={`mb-2 flex w-full items-center rounded-lg bg-slate-900/70 text-left transition-colors hover:bg-slate-800 ${
+              sidebarCollapsed ? "justify-center p-2" : "gap-2.5 px-3 py-2.5"
+            }`}
+          >
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-blue-500/30 bg-blue-500/15 text-sm font-semibold text-blue-200">
+              {userInitial}
+            </span>
+            {!sidebarCollapsed && (
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-sm font-medium text-slate-100">{displayName}</span>
+                <span className="mt-0.5 block truncate text-xs text-slate-400">{user?.email}</span>
+                <span className="mt-1 flex items-center gap-1 text-xs capitalize text-blue-300">
+                  <ShieldCheck className="h-3.5 w-3.5" /> {role}
+                </span>
+              </span>
+            )}
+          </button>
           <button
             type="button"
             onClick={() => void logout()}
@@ -137,8 +154,23 @@ export default function Layout() {
                 ))}
               </nav>
               <div className="mt-6 border-t border-slate-800 pt-4">
-                <p className="truncate px-3 text-xs text-slate-400">{user?.email}</p>
-                <p className="mt-1 px-3 text-xs capitalize text-blue-300">{role}</p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileOpen(false);
+                    setProfileOpen(true);
+                  }}
+                  className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left hover:bg-slate-900"
+                >
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-blue-500/30 bg-blue-500/15 text-sm font-semibold text-blue-200">
+                    {userInitial}
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm font-medium text-slate-100">{displayName}</span>
+                    <span className="mt-0.5 block truncate text-xs text-slate-400">{user?.email}</span>
+                    <span className="mt-1 block text-xs capitalize text-blue-300">{role}</span>
+                  </span>
+                </button>
                 <button
                   type="button"
                   onClick={() => void logout()}
@@ -160,6 +192,7 @@ export default function Layout() {
           <Outlet />
         </main>
       </div>
+      <ProfileDialog open={profileOpen} onClose={() => setProfileOpen(false)} />
     </div>
   );
 }
