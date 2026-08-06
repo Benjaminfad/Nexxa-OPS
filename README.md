@@ -10,7 +10,7 @@ Production app:
 
 - Dashboard summary for incident status and performance signals
 - Incident list with search, filters, pagination, and CSV export
-- Incident detail view for notes, status updates, and escalation actions
+- Incident detail view for notes, status updates, escalation actions, and authenticated activity history
 - Analytics page for SLA and MTTR tracking
 - In-app "How To Use" guide for onboarding and daily operations
 
@@ -93,3 +93,7 @@ In the frontend Netlify project:
 4. Assign one role per user: `viewer`, `responder`, or `admin`. A user without a recognized role is safely treated as a read-only viewer.
 
 The separate API project must have `IDENTITY_SITE_URL=https://incident-op.netlify.app` and `FRONTEND_ORIGIN=https://incident-op.netlify.app` configured for all deploy contexts.
+
+## Activity timeline
+
+The incident detail page shows the latest activity first, including the actor's email and role, timestamp, action, and safe field-change summaries. Existing incidents show a historical creation entry; new changes are attributed to the signed-in Identity user.

@@ -3,6 +3,7 @@ import { useParams, useNavigate } from "react-router-dom";
 import { ArrowLeft, Clock, CheckCircle, AlertCircle, AlertTriangle, Save, Trash2, TrendingUp, Bell, BellOff, Mail, ClipboardList, Loader2, X } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import { useAuth } from "@/components/auth/AuthProvider";
+import ActivityTimeline, { type IncidentActivity } from "@/components/incidents/ActivityTimeline";
 import {
   normalizeIncidentCategory,
   rememberIncidentCategory,
@@ -89,9 +90,28 @@ export default function IncidentDetailPage() {
   const [notifying, setNotifying] = useState(false);
   const [notifySuccess, setNotifySuccess] = useState(false);
   const [notifyError, setNotifyError] = useState("");
+  const [activity, setActivity] = useState<IncidentActivity[]>([]);
+  const [activityLoading, setActivityLoading] = useState(true);
+  const [activityError, setActivityError] = useState("");
+
+  async function loadActivity(incidentId: string) {
+    setActivityLoading(true);
+    setActivityError("");
+    try {
+      const response = await apiFetch(`/api/incidents/${incidentId}/activity`);
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(payload?.error || "Failed to load incident activity");
+      setActivity(Array.isArray(payload.activity) ? payload.activity : []);
+    } catch (error) {
+      setActivityError(error instanceof Error ? error.message : "Failed to load incident activity");
+    } finally {
+      setActivityLoading(false);
+    }
+  }
 
   useEffect(() => {
     if (!id) return;
+    void loadActivity(id);
     apiFetch(`/api/incidents/${id}`)
       .then(r => r.json())
       .then(d => {
@@ -130,6 +150,7 @@ export default function IncidentDetailPage() {
     setIncident(nextIncident);
     setEditStatus(nextIncident?.status || "");
     setEditCategory(toCategoryValue(nextIncident?.category || editCategory));
+    await loadActivity(incident.id);
     setSaving(false);
   }
 
@@ -146,6 +167,7 @@ export default function IncidentDetailPage() {
     setIncident(withRememberedIncidentCategory(d.incident));
     setEditStatus("escalated");
     setEscalationNote("");
+    await loadActivity(incident.id);
     setEscalating(false);
   }
 
@@ -167,6 +189,7 @@ export default function IncidentDetailPage() {
     const r = await apiFetch(`/api/incidents/${incident.id}`);
     const d = await r.json();
     setIncident(d.incident);
+    await loadActivity(incident.id);
   }
 
   async function handleNotifyClient() {
@@ -187,6 +210,7 @@ export default function IncidentDetailPage() {
       const r = await apiFetch(`/api/incidents/${incident.id}`);
       const d = await r.json();
       setIncident(withRememberedIncidentCategory(d.incident));
+      await loadActivity(incident.id);
       setNotifySuccess(true);
       setTimeout(() => setNotifySuccess(false), 3000);
     } catch (error) {
@@ -355,6 +379,8 @@ export default function IncidentDetailPage() {
           </div>
         ))}
       </div>
+
+      <ActivityTimeline activity={activity} loading={activityLoading} error={activityError} />
 
       {/* Notes */}
       <div className="bg-slate-800/40 border border-slate-700/50 rounded-xl p-6 space-y-4">
