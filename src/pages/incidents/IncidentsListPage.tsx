@@ -31,14 +31,11 @@ interface Incident {
   created_at: string;
   response_time: number;
   resolution_time: number;
+  elapsed_time: number;
+  sla_status: "healthy" | "at_risk" | "breached" | "met" | "missed" | "unknown";
+  sla_percentage: number;
+  sla_max_minutes: number;
 }
-
-const SLA = {
-  P1: { maxResolution: 240 },
-  P2: { maxResolution: 480 },
-  P3: { maxResolution: 4320 },
-  P4: { maxResolution: 10080 },
-};
 
 const SEV_COLORS: Record<string, string> = {
   P1: "bg-red-600 text-red-100 border-red-500/50",
@@ -53,24 +50,23 @@ const STATUS_COLORS: Record<string, string> = {
   escalated: "bg-red-500/15 text-red-400 border-red-500/30",
 };
 
-function getMttrWarning(incident: Incident): { warning: string; pct: number; severity: string } | null {
-  if (incident.status === "resolved") return null;
-  const sev = SLA[incident.severity as keyof typeof SLA];
-  if (!sev) return null;
-  const elapsed = Math.max(0, incident.resolution_time || 0);
-  const pct = sev.maxResolution > 0 ? (elapsed / sev.maxResolution) * 100 : 0;
-  if (pct < 80) return null;
+function SlaStatusBadge({ incident }: { incident: Incident }) {
+  if (incident.status === "resolved") {
+    const resolvedLabels: Record<string, { label: string; className: string }> = {
+      met: { label: "Target met", className: "border-green-500/30 bg-green-500/15 text-green-300" },
+      at_risk: { label: "Target missed", className: "border-amber-500/30 bg-amber-500/15 text-amber-300" },
+      missed: { label: "SLA breached", className: "border-red-500/30 bg-red-500/15 text-red-300" },
+    };
+    const outcome = resolvedLabels[incident.sla_met];
+    return outcome
+      ? <span className={`inline-flex rounded-full border px-2 py-0.5 text-xs ${outcome.className}`}>{outcome.label}</span>
+      : <span className="inline-flex rounded-full border border-slate-500/30 bg-slate-500/15 px-2 py-0.5 text-xs text-slate-400">Unknown</span>;
+  }
 
-  return {
-    warning: `${formatDuration(elapsed)} elapsed`,
-    pct: Math.min(pct, 100),
-    severity: incident.severity,
-  };
-}
-
-function MttrWarningBadge({ incident }: { incident: Incident }) {
-  const warning = getMttrWarning(incident);
-  if (!warning) return <span className="text-xs text-slate-600">Healthy</span>;
+  const elapsed = Math.max(0, incident.elapsed_time || 0);
+  if (incident.sla_status === "healthy") {
+    return <span className="text-xs text-slate-500">Healthy · {formatDuration(elapsed)}</span>;
+  }
 
   const colorMap: Record<string, string> = {
     P1: "bg-red-500/20 text-red-300 border-red-500/40",
@@ -80,9 +76,9 @@ function MttrWarningBadge({ incident }: { incident: Incident }) {
   };
 
   return (
-    <span className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs ${colorMap[warning.severity]}`}>
+    <span className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs ${colorMap[incident.severity]}`}>
       <AlertTriangle className="h-3 w-3" />
-      {warning.warning}
+      {incident.sla_status === "breached" ? "Breached" : "At risk"} · {formatDuration(elapsed)}
     </span>
   );
 }
@@ -176,7 +172,8 @@ export default function IncidentsListPage() {
   }
 
   const normalizedQuery = searchTerm.trim().toLowerCase();
-  const atRisk = incidents.filter((incident) => incident.status !== "resolved" && getMttrWarning(incident));
+  const approachingBreach = incidents.filter((incident) => incident.status !== "resolved" && incident.sla_status === "at_risk");
+  const breached = incidents.filter((incident) => incident.status !== "resolved" && incident.sla_status === "breached");
 
   const filtered = useMemo(() => {
     return incidents.filter((incident) => {
@@ -245,15 +242,15 @@ export default function IncidentsListPage() {
         </div>
       </div>
 
-      {atRisk.length > 0 && (
+      {breached.length > 0 && (
         <div className="flex flex-col gap-3 rounded-xl border border-red-500/30 bg-red-950/20 px-4 py-3 sm:flex-row sm:items-center">
           <AlertTriangle className="w-5 h-5 text-red-400 shrink-0" />
           <div className="flex-1">
             <p className="text-sm text-red-300 font-medium">
-              {atRisk.length} unresolved incident{atRisk.length > 1 ? "s" : ""} approaching SLA breach
+              {breached.length} unresolved incident{breached.length > 1 ? "s have" : " has"} breached the resolution SLA
             </p>
             <div className="flex flex-wrap gap-2 mt-1">
-              {atRisk.slice(0, 8).map((incident) => (
+              {breached.slice(0, 8).map((incident) => (
                 <span key={incident.id} className={`text-xs font-bold px-1.5 py-0.5 rounded ${SEV_COLORS[incident.severity]}`}>
                   {incident.severity}
                 </span>
@@ -264,6 +261,27 @@ export default function IncidentsListPage() {
             to="/incidents?status=unresolved"
             className="text-xs font-medium text-red-300 hover:text-red-200"
           >
+            View all -&gt;
+          </Link>
+        </div>
+      )}
+
+      {approachingBreach.length > 0 && (
+        <div className="flex flex-col gap-3 rounded-xl border border-amber-500/30 bg-amber-950/20 px-4 py-3 sm:flex-row sm:items-center">
+          <AlertTriangle className="w-5 h-5 text-amber-400 shrink-0" />
+          <div className="flex-1">
+            <p className="text-sm text-amber-300 font-medium">
+              {approachingBreach.length} unresolved incident{approachingBreach.length > 1 ? "s are" : " is"} approaching SLA breach
+            </p>
+            <div className="flex flex-wrap gap-2 mt-1">
+              {approachingBreach.slice(0, 8).map((incident) => (
+                <span key={incident.id} className={`text-xs font-bold px-1.5 py-0.5 rounded ${SEV_COLORS[incident.severity]}`}>
+                  {incident.severity}
+                </span>
+              ))}
+            </div>
+          </div>
+          <Link to="/incidents?status=unresolved" className="text-xs font-medium text-amber-300 hover:text-amber-200">
             View all -&gt;
           </Link>
         </div>
@@ -375,7 +393,7 @@ export default function IncidentsListPage() {
                   </span>
                 </div>
                 <div className="flex items-center justify-between gap-2">
-                  <MttrWarningBadge incident={incident} />
+                  <SlaStatusBadge incident={incident} />
                 </div>
                 <div className="flex items-center justify-between">
                   <span className="text-xs text-slate-500">{incident.date}</span>
@@ -447,7 +465,7 @@ export default function IncidentsListPage() {
                       </span>
                     </td>
                     <td className="px-3 py-3">
-                      <MttrWarningBadge incident={incident} />
+                      <SlaStatusBadge incident={incident} />
                     </td>
                     <td className="px-3 py-3 text-right">
                       {confirmDelete === incident.id ? (

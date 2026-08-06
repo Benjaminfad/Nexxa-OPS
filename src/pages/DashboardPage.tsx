@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { AlertCircle, CheckCircle, TrendingUp, Clock, Plus } from "lucide-react";
+import { AlertCircle, AlertTriangle, CheckCircle, TrendingUp, Clock, Plus } from "lucide-react";
 import { apiUrl } from "@/lib/api";
 import { withRememberedIncidentCategory } from "@/lib/incident-category";
 import { formatDuration } from "@/lib/time";
@@ -8,10 +8,14 @@ import { formatDuration } from "@/lib/time";
 interface Summary {
   total: number;
   open: number;
+  active: number;
   resolved: number;
   resolved_today: number;
   escalated: number;
-  sla_met: { met: number; missed: number; at_risk: number };
+  approaching_breach: number;
+  breached: number;
+  compliance_rate: number;
+  sla_met: { met: number; missed: number; at_risk: number; unknown: number };
   severity_counts: Record<string, number>;
   avg_mttr_minutes: number;
   created_today: number;
@@ -71,20 +75,28 @@ export default function DashboardPage() {
 
   const statCards = [
     {
-      label: "Open Incidents",
-      value: data.open,
+      label: "Active Incidents",
+      value: data.active ?? data.open + data.escalated,
       icon: AlertCircle,
       color: "text-amber-400",
       bg: "bg-amber-500/10 border-amber-500/20",
-      href: "/incidents?status=open",
+      href: "/incidents?status=unresolved",
     },
     {
-      label: "All Time Resolved",
-      value: data.resolved,
-      icon: CheckCircle,
-      color: "text-emerald-400",
-      bg: "bg-emerald-500/10 border-emerald-500/20",
-      href: "/incidents?status=resolved",
+      label: "SLA Breached",
+      value: data.breached ?? 0,
+      icon: AlertTriangle,
+      color: "text-red-400",
+      bg: "bg-red-500/10 border-red-500/20",
+      href: "/incidents?status=unresolved",
+    },
+    {
+      label: "Approaching Breach",
+      value: data.approaching_breach ?? 0,
+      icon: Clock,
+      color: "text-orange-400",
+      bg: "bg-orange-500/10 border-orange-500/20",
+      href: "/incidents?status=unresolved",
     },
     {
       label: "Resolved Today",
@@ -103,9 +115,9 @@ export default function DashboardPage() {
       href: "/analytics",
     },
     {
-      label: "SLA Compliance",
-      value: data.sla_met.met + data.sla_met.missed > 0
-        ? `${Math.round((data.sla_met.met / (data.sla_met.met + data.sla_met.missed)) * 100)}%`
+      label: "Target Compliance",
+      value: Number.isFinite(data.compliance_rate)
+        ? `${data.compliance_rate}%`
         : "-",
       icon: TrendingUp,
       color: data.sla_met.missed > 0 ? "text-red-400" : "text-green-400",
@@ -121,7 +133,7 @@ export default function DashboardPage() {
         <div>
           <h1 className="text-2xl font-bold text-white">Operations Dashboard</h1>
           <p className="text-slate-400 text-sm mt-1">
-            {data.total} total incidents - {data.created_today} created today
+            {data.total} total incidents - {data.resolved} resolved - {data.created_today} created today
           </p>
         </div>
         <div>
@@ -136,7 +148,7 @@ export default function DashboardPage() {
       </div>
 
       {/* Stat Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-3 md:gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-3 md:gap-4">
         {statCards.map(card => (
           <Link
             key={card.label}
@@ -158,7 +170,7 @@ export default function DashboardPage() {
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 md:gap-6">
         {/* Severity Breakdown */}
         <div className="bg-slate-800/40 border border-slate-700/50 rounded-xl p-4 md:p-5">
-          <h2 className="text-sm font-semibold text-slate-300 mb-4">Incidents by Severity</h2>
+          <h2 className="text-sm font-semibold text-slate-300 mb-4">All Incidents by Severity</h2>
           <div className="space-y-3">
             {(["P1", "P2", "P3", "P4"] as const).map(sev => {
               const count = data.severity_counts[sev] || 0;
@@ -217,4 +229,3 @@ export default function DashboardPage() {
     </div>
   );
 }
-

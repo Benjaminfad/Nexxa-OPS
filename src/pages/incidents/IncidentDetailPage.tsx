@@ -20,7 +20,11 @@ interface Incident {
   owner: string;
   response_time: number;
   resolution_time: number;
+  elapsed_time: number;
   sla_met: string;
+  sla_status: "healthy" | "at_risk" | "breached" | "met" | "missed" | "unknown";
+  sla_percentage: number;
+  sla_max_minutes: number;
   escalation_summary: string;
   notes: string;
   status: string;
@@ -35,13 +39,6 @@ const SEV_COLORS: Record<string, string> = {
   P2: "bg-amber-600 text-amber-100 border-amber-500/50",
   P3: "bg-yellow-600/80 text-yellow-100 border-yellow-500/50",
   P4: "bg-green-600/80 text-green-100 border-green-500/50",
-};
-
-const SLA = {
-  P1: { maxResolution: 240 },
-  P2: { maxResolution: 480 },
-  P3: { maxResolution: 4320 },
-  P4: { maxResolution: 10080 },
 };
 
 function toCategoryValue(category: string) {
@@ -69,11 +66,9 @@ function TypeBadge({ category }: { category: string }) {
 
 function getMttrProgress(incident: Incident): { pct: number; elapsed: number; max: number } | null {
   if (incident.status === "resolved") return null;
-  const sev = SLA[incident.severity as keyof typeof SLA];
-  if (!sev) return null;
-  const max = sev.maxResolution;
-  const elapsed = incident.resolution_time > 0 ? incident.resolution_time : 0;
-  return { pct: Math.min((elapsed / max) * 100, 100), elapsed, max };
+  const max = incident.sla_max_minutes || 0;
+  const elapsed = incident.elapsed_time || 0;
+  return { pct: Math.min(incident.sla_percentage || (max > 0 ? (elapsed / max) * 100 : 0), 100), elapsed, max };
 }
 
 export default function IncidentDetailPage() {
@@ -121,7 +116,6 @@ export default function IncidentDetailPage() {
         category: editCategory,
         type: editCategory,
         notes,
-        resolution_time: incident.resolution_time,
       }),
     });
     // Refresh
@@ -292,7 +286,7 @@ export default function IncidentDetailPage() {
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <Clock className="w-3.5 h-3.5 text-slate-400" />
-                <span className="text-xs text-slate-400">MTTR Progress</span>
+                <span className="text-xs text-slate-400">Resolution SLA Progress</span>
               </div>
               <span className="text-xs text-slate-400">
                 {formatDuration(mttr.elapsed)} / {formatDuration(mttr.max)} max
@@ -347,7 +341,7 @@ export default function IncidentDetailPage() {
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         {[
           { label: "Response Time", value: formatDuration(incident.response_time), icon: Clock },
-          { label: "Resolution Time", value: formatDuration(incident.resolution_time), icon: Clock },
+          { label: incident.status === "resolved" ? "Resolution Time" : "Elapsed Time", value: formatDuration(incident.status === "resolved" ? incident.resolution_time : incident.elapsed_time), icon: Clock },
           { label: "Status", value: incident.status, icon: CheckCircle },
         ].map(metric => (
           <div key={metric.label} className="bg-slate-800/40 border border-slate-700/50 rounded-xl p-4">
@@ -504,4 +498,3 @@ export default function IncidentDetailPage() {
     </div>
   );
 }
-
