@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { AlertCircle, AlertTriangle, CheckCircle, TrendingUp, Clock, Plus } from "lucide-react";
-import { apiUrl } from "@/lib/api";
+import { apiFetch } from "@/lib/api";
+import { useAuth } from "@/components/auth/AuthProvider";
 import { withRememberedIncidentCategory } from "@/lib/incident-category";
 import { formatDuration } from "@/lib/time";
 
@@ -30,6 +31,7 @@ const SEV_COLORS: Record<string, string> = {
 };
 
 export default function DashboardPage() {
+  const { canRespond } = useAuth();
   const [data, setData] = useState<Summary | null>(null);
   const [resolvedTodayCount, setResolvedTodayCount] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -37,8 +39,8 @@ export default function DashboardPage() {
   useEffect(() => {
     setLoading(true);
     Promise.all([
-      fetch(apiUrl("/api/analytics/summary")).then(r => r.json()),
-      fetch(apiUrl("/api/incidents")).then(r => r.json()).catch(() => ({ incidents: [] })),
+      apiFetch("/api/analytics/summary").then(r => r.json()),
+      apiFetch("/api/incidents").then(r => r.json()).catch(() => ({ incidents: [] })),
     ])
       .then(([summary, incidentPayload]) => {
         const today = new Date().toISOString().split("T")[0];
@@ -136,7 +138,7 @@ export default function DashboardPage() {
             {data.total} total incidents - {data.resolved} resolved - {data.created_today} created today
           </p>
         </div>
-        <div>
+        {canRespond && <div>
           <Link
             to="/incidents/new"
             className="flex items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-blue-500"
@@ -144,7 +146,7 @@ export default function DashboardPage() {
             <Plus className="w-4 h-4" />
             New Incident
           </Link>
-        </div>
+        </div>}
       </div>
 
       {/* Stat Cards */}

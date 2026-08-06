@@ -10,9 +10,13 @@ import {
   X,
   PanelLeftClose,
   PanelLeftOpen,
+  LogOut,
+  ShieldCheck,
 } from "lucide-react";
+import { useAuth } from "@/components/auth/AuthProvider";
 
 export default function Layout() {
+  const { user, role, logout } = useAuth();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
 
@@ -75,6 +79,25 @@ export default function Layout() {
             </NavLink>
           ))}
         </nav>
+        <div className="mt-auto border-t border-slate-800/60 p-3">
+          {!sidebarCollapsed && (
+            <div className="mb-2 min-w-0 rounded-lg bg-slate-900/70 px-3 py-2">
+              <p className="truncate text-xs text-slate-300">{user?.email}</p>
+              <p className="mt-1 flex items-center gap-1 text-xs capitalize text-blue-300">
+                <ShieldCheck className="h-3.5 w-3.5" /> {role}
+              </p>
+            </div>
+          )}
+          <button
+            type="button"
+            onClick={() => void logout()}
+            title="Sign out"
+            className={`flex w-full items-center rounded-lg px-3 py-2 text-sm text-slate-400 transition-colors hover:bg-slate-800/60 hover:text-white ${sidebarCollapsed ? "justify-center" : "gap-2"}`}
+          >
+            <LogOut className="h-4 w-4" />
+            {!sidebarCollapsed && "Sign out"}
+          </button>
+        </div>
       </aside>
 
       <div className="flex-1 min-w-0">
@@ -113,6 +136,17 @@ export default function Layout() {
                   </NavLink>
                 ))}
               </nav>
+              <div className="mt-6 border-t border-slate-800 pt-4">
+                <p className="truncate px-3 text-xs text-slate-400">{user?.email}</p>
+                <p className="mt-1 px-3 text-xs capitalize text-blue-300">{role}</p>
+                <button
+                  type="button"
+                  onClick={() => void logout()}
+                  className="mt-3 flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm text-slate-300 hover:bg-slate-800"
+                >
+                  <LogOut className="h-4 w-4" /> Sign out
+                </button>
+              </div>
             </div>
             <button
               aria-label="Close menu overlay"
