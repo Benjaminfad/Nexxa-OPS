@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { BarChart3, CheckCircle, RotateCcw, XCircle } from "lucide-react";
-import { apiUrl } from "@/lib/api";
+import { apiFetch } from "@/lib/api";
 import { formatDuration } from "@/lib/time";
 
 interface Summary {
@@ -36,9 +36,9 @@ export default function AnalyticsPage() {
     const suffix = params.toString() ? `?${params}` : "";
     setLoading(true);
     Promise.all([
-      fetch(apiUrl(`/api/analytics/summary${suffix}`)).then(r => r.json()),
-      fetch(apiUrl(`/api/analytics/mttr${suffix}`)).then(r => r.json()),
-      fetch(apiUrl(`/api/analytics/sla${suffix}`)).then(r => r.json()),
+      apiFetch(`/api/analytics/summary${suffix}`).then(r => r.json()),
+      apiFetch(`/api/analytics/mttr${suffix}`).then(r => r.json()),
+      apiFetch(`/api/analytics/sla${suffix}`).then(r => r.json()),
     ]).then(([s, m, sl]) => {
       setSummary(s);
       setMttr(m);

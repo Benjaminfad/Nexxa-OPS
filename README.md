@@ -80,3 +80,16 @@ Use this flow to validate the UI end-to-end:
 - Hosted on Netlify.
 - Ensure frontend environment variables are configured in Netlify before deploy.
 - If API requests fail in production, verify `VITE_API_BASE_URL` and redeploy.
+
+# Invite-only authentication
+
+This app uses `@netlify/identity`. Identity must be tested on a Netlify deploy or deploy preview; it is not available through the project's custom local dev server.
+
+In the frontend Netlify project:
+
+1. Enable Identity under **Project configuration > Identity**.
+2. Set registration to **Invite only** and leave email/password enabled.
+3. Invite each team member from the Identity users page.
+4. Assign one role per user: `viewer`, `responder`, or `admin`. A user without a recognized role is safely treated as a read-only viewer.
+
+The separate API project must have `IDENTITY_SITE_URL=https://incident-op.netlify.app` and `FRONTEND_ORIGIN=https://incident-op.netlify.app` configured for all deploy contexts.

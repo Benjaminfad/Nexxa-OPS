@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { ArrowLeft, Clock, CheckCircle, AlertCircle, AlertTriangle, Save, Trash2, TrendingUp, Bell, BellOff, Mail, ClipboardList, Loader2, X } from "lucide-react";
-import { apiUrl } from "@/lib/api";
+import { apiFetch } from "@/lib/api";
+import { useAuth } from "@/components/auth/AuthProvider";
 import {
   normalizeIncidentCategory,
   rememberIncidentCategory,
@@ -72,6 +73,7 @@ function getMttrProgress(incident: Incident): { pct: number; elapsed: number; ma
 }
 
 export default function IncidentDetailPage() {
+  const { canRespond, isAdmin } = useAuth();
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const [incident, setIncident] = useState<Incident | null>(null);
@@ -90,7 +92,7 @@ export default function IncidentDetailPage() {
 
   useEffect(() => {
     if (!id) return;
-    fetch(apiUrl(`/api/incidents/${id}`))
+    apiFetch(`/api/incidents/${id}`)
       .then(r => r.json())
       .then(d => {
         const nextIncident = withRememberedIncidentCategory(d.incident);
@@ -108,7 +110,7 @@ export default function IncidentDetailPage() {
     const nextStatus = statusOverride || editStatus;
     rememberIncidentCategory(incident.id, editCategory);
     setSaving(true);
-    await fetch(apiUrl(`/api/incidents/${incident.id}`), {
+    await apiFetch(`/api/incidents/${incident.id}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -119,7 +121,7 @@ export default function IncidentDetailPage() {
       }),
     });
     // Refresh
-    const r = await fetch(apiUrl(`/api/incidents/${incident.id}`));
+    const r = await apiFetch(`/api/incidents/${incident.id}`);
     const d = await r.json();
     const nextIncident = withRememberedIncidentCategory({
       ...d.incident,
@@ -134,12 +136,12 @@ export default function IncidentDetailPage() {
   async function handleEscalate() {
     if (!incident) return;
     setEscalating(true);
-    await fetch(apiUrl(`/api/incidents/${incident.id}/escalate`), {
+    await apiFetch(`/api/incidents/${incident.id}/escalate`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ note: escalationNote || "Escalated to CTO" }),
     });
-    const r = await fetch(apiUrl(`/api/incidents/${incident.id}`));
+    const r = await apiFetch(`/api/incidents/${incident.id}`);
     const d = await r.json();
     setIncident(withRememberedIncidentCategory(d.incident));
     setEditStatus("escalated");
@@ -150,19 +152,19 @@ export default function IncidentDetailPage() {
   async function confirmDeleteIncident() {
     if (!incident) return;
     setDeleting(true);
-    await fetch(apiUrl(`/api/incidents/${incident.id}`), { method: "DELETE" });
+    await apiFetch(`/api/incidents/${incident.id}`, { method: "DELETE" });
     navigate("/incidents");
   }
 
   async function handleToggleClientNotified() {
     if (!incident) return;
     const newVal = incident.client_notified ? 0 : 1;
-    await fetch(apiUrl(`/api/incidents/${incident.id}`), {
+    await apiFetch(`/api/incidents/${incident.id}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ client_notified: newVal }),
     });
-    const r = await fetch(apiUrl(`/api/incidents/${incident.id}`));
+    const r = await apiFetch(`/api/incidents/${incident.id}`);
     const d = await r.json();
     setIncident(d.incident);
   }
@@ -173,7 +175,7 @@ export default function IncidentDetailPage() {
     setNotifySuccess(false);
     setNotifyError("");
     try {
-      const response = await fetch(apiUrl(`/api/incidents/${incident.id}/notify`), {
+      const response = await apiFetch(`/api/incidents/${incident.id}/notify`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({}),
@@ -182,7 +184,7 @@ export default function IncidentDetailPage() {
       if (!response.ok) {
         throw new Error(payload?.error || payload?.detail || "Failed to notify client");
       }
-      const r = await fetch(apiUrl(`/api/incidents/${incident.id}`));
+      const r = await apiFetch(`/api/incidents/${incident.id}`);
       const d = await r.json();
       setIncident(withRememberedIncidentCategory(d.incident));
       setNotifySuccess(true);
@@ -198,8 +200,8 @@ export default function IncidentDetailPage() {
   if (!incident) return <div className="text-slate-400">Incident not found</div>;
 
   const mttr = getMttrProgress(incident);
-  const canResolve = incident.status === "open" || incident.status === "escalated";
-  const canEscalate = incident.status === "open";
+  const canResolve = canRespond && (incident.status === "open" || incident.status === "escalated");
+  const canEscalate = canRespond && incident.status === "open";
 
   return (
     <div className="max-w-3xl mx-auto space-y-5">
@@ -231,7 +233,7 @@ export default function IncidentDetailPage() {
             {incident.sla_met === "missed" && (
               <span className="text-xs px-2 py-1 rounded bg-red-500/15 text-red-400 border border-red-500/30">SLA Missed</span>
             )}
-            <button
+            {canRespond && <button
               onClick={handleToggleClientNotified}
               title={incident.client_notified ? "Client has been notified" : "Client not yet notified"}
               className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium border transition-colors ${
@@ -245,8 +247,8 @@ export default function IncidentDetailPage() {
                 : <BellOff className="w-3.5 h-3.5" />
               }
               {incident.client_notified ? "Notified" : "Not Notified"}
-            </button>
-            <div className="inline-flex rounded-lg border border-slate-700/70 bg-slate-900/50 p-1">
+            </button>}
+            {canRespond && <div className="inline-flex rounded-lg border border-slate-700/70 bg-slate-900/50 p-1">
               {[
                 { value: "issue", label: "Issues", icon: AlertCircle },
                 { value: "request", label: "Requests", icon: ClipboardList },
@@ -267,8 +269,8 @@ export default function IncidentDetailPage() {
                   {item.label}
                 </button>
               ))}
-            </div>
-            <select
+            </div>}
+            {canRespond ? <select
               value={editStatus}
               onChange={e => setEditStatus(e.target.value)}
               className="text-xs px-2 py-1 rounded bg-slate-700/50 border border-slate-600 text-slate-300 focus:outline-none"
@@ -276,7 +278,7 @@ export default function IncidentDetailPage() {
               <option value="open">Open</option>
               <option value="escalated">Escalated</option>
               <option value="resolved">Resolved</option>
-            </select>
+            </select> : <span className="rounded-lg border border-slate-700 bg-slate-900/50 px-2.5 py-1.5 text-xs capitalize text-slate-300">{incident.status}</span>}
           </div>
         </div>
 
@@ -362,6 +364,7 @@ export default function IncidentDetailPage() {
             rows={4}
             value={notes}
             onChange={e => setNotes(e.target.value)}
+            readOnly={!canRespond}
             placeholder="Add investigation notes, actions taken, root cause..."
             className="w-full px-3 py-2 bg-slate-900/60 border border-slate-700/50 rounded-lg text-sm text-slate-200 placeholder-slate-600 focus:outline-none focus:border-blue-500/50 resize-none"
           />
@@ -396,7 +399,7 @@ export default function IncidentDetailPage() {
       )}
 
       {/* Actions */}
-      <div className="bg-slate-800/40 border border-slate-700/50 rounded-xl p-5">
+      {canRespond ? <div className="bg-slate-800/40 border border-slate-700/50 rounded-xl p-5">
         {(notifySuccess || notifyError) && (
           <div className={`mb-4 rounded-lg border px-3 py-2 text-sm ${
             notifySuccess
@@ -407,14 +410,14 @@ export default function IncidentDetailPage() {
           </div>
         )}
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-          <button
+          {isAdmin && <button
             onClick={() => setDeleteDialogOpen(true)}
             disabled={deleting}
             className="flex items-center gap-2 px-4 py-2 bg-transparent hover:bg-red-900/20 border border-slate-700 hover:border-red-500/30 text-slate-400 hover:text-red-400 rounded-lg text-sm font-medium transition-colors"
           >
             <Trash2 className="w-4 h-4" />
             {deleting ? "Deleting..." : "Delete Incident"}
-          </button>
+          </button>}
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
             {canResolve && (
               <button
@@ -440,9 +443,13 @@ export default function IncidentDetailPage() {
             </button>
           </div>
         </div>
-      </div>
+      </div> : (
+        <div className="rounded-xl border border-slate-700/50 bg-slate-800/40 p-4 text-sm text-slate-400">
+          You have viewer access. Incident updates are read-only.
+        </div>
+      )}
 
-      {deleteDialogOpen && (
+      {isAdmin && deleteDialogOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 px-4 backdrop-blur-sm">
           <div className="w-full max-w-md rounded-2xl border border-red-500/25 bg-slate-900 shadow-2xl shadow-slate-950/60">
             <div className="flex items-start justify-between gap-4 border-b border-slate-800 px-5 py-4">

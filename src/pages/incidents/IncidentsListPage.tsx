@@ -13,7 +13,8 @@ import {
   Search,
   Trash2,
 } from "lucide-react";
-import { apiUrl } from "@/lib/api";
+import { apiFetch, downloadCsv } from "@/lib/api";
+import { useAuth } from "@/components/auth/AuthProvider";
 import { withRememberedIncidentCategory } from "@/lib/incident-category";
 import { formatDuration } from "@/lib/time";
 
@@ -103,6 +104,7 @@ function TypeBadge({ category }: { category: string }) {
 }
 
 export default function IncidentsListPage() {
+  const { canRespond, isAdmin } = useAuth();
   const [incidents, setIncidents] = useState<Incident[]>([]);
   const [loading, setLoading] = useState(true);
   const [filtering, setFiltering] = useState(false);
@@ -149,7 +151,7 @@ export default function IncidentsListPage() {
 
   function fetchIncidents() {
     setLoading(true);
-    fetch(apiUrl("/api/incidents"))
+    apiFetch("/api/incidents")
       .then((r) => r.json())
       .then((d) => {
         setIncidents((d.incidents || []).map(withRememberedIncidentCategory));
@@ -160,7 +162,7 @@ export default function IncidentsListPage() {
 
   async function handleDelete(id: string) {
     setDeleting(true);
-    await fetch(apiUrl(`/api/incidents/${id}`), { method: "DELETE" });
+    await apiFetch(`/api/incidents/${id}`, { method: "DELETE" });
     setDeleting(false);
     setConfirmDelete(null);
     fetchIncidents();
@@ -225,20 +227,21 @@ export default function IncidentsListPage() {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <a
-            href={apiUrl("/api/incidents/export")}
+          <button
+            type="button"
+            onClick={() => void downloadCsv("/api/incidents/export", `incidents-${new Date().toISOString().split("T")[0]}.csv`)}
             className="flex items-center gap-2 rounded-lg bg-slate-800 px-3 py-2 text-sm font-medium text-slate-200 ring-1 ring-slate-700/70 transition-colors hover:bg-slate-700"
           >
             <Download className="w-4 h-4" />
             Export CSV
-          </a>
-          <Link
+          </button>
+          {canRespond && <Link
             to="/incidents/new"
             className="flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-blue-500"
           >
             <Plus className="w-4 h-4" />
             New Incident
-          </Link>
+          </Link>}
         </div>
       </div>
 
@@ -366,7 +369,7 @@ export default function IncidentsListPage() {
       ) : filtered.length === 0 ? (
         <div className="rounded-xl border border-slate-700/50 bg-slate-900/30 py-16 text-center text-slate-500">
           <p>No incidents found.</p>
-          <Link to="/incidents/new" className="text-blue-400 hover:underline mt-2 inline-block">Create the first one</Link>
+          {canRespond && <Link to="/incidents/new" className="text-blue-400 hover:underline mt-2 inline-block">Create the first one</Link>}
         </div>
       ) : (
         <>
@@ -397,7 +400,7 @@ export default function IncidentsListPage() {
                 </div>
                 <div className="flex items-center justify-between">
                   <span className="text-xs text-slate-500">{incident.date}</span>
-                  {confirmDelete === incident.id ? (
+                  {isAdmin && (confirmDelete === incident.id ? (
                     <div className="flex items-center gap-2">
                       <button
                         onClick={() => handleDelete(incident.id)}
@@ -421,7 +424,7 @@ export default function IncidentsListPage() {
                     >
                       <Trash2 className="w-4 h-4" />
                     </button>
-                  )}
+                  ))}
                 </div>
               </div>
             ))}
@@ -468,7 +471,7 @@ export default function IncidentsListPage() {
                       <SlaStatusBadge incident={incident} />
                     </td>
                     <td className="px-3 py-3 text-right">
-                      {confirmDelete === incident.id ? (
+                      {isAdmin && (confirmDelete === incident.id ? (
                         <div className="flex items-center justify-end gap-2">
                           <span className="text-xs text-slate-400">Delete?</span>
                           <button
@@ -493,7 +496,7 @@ export default function IncidentsListPage() {
                         >
                           <Trash2 className="w-4 h-4" />
                         </button>
-                      )}
+                      ))}
                     </td>
                   </tr>
                 ))}

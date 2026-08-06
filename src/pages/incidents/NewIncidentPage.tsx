@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { ArrowLeft, AlertCircle, AlertTriangle, ClipboardList } from "lucide-react";
-import { apiUrl } from "@/lib/api";
+import { apiFetch } from "@/lib/api";
 import { rememberIncidentCategory } from "@/lib/incident-category";
 
 export default function NewIncidentPage() {
@@ -24,7 +24,7 @@ export default function NewIncidentPage() {
     setLoading(true);
     setError("");
     try {
-      const res = await fetch(apiUrl("/api/incidents"), {
+      const res = await apiFetch("/api/incidents", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ ...form, type: form.category }),
@@ -177,4 +177,3 @@ export default function NewIncidentPage() {
     </div>
   );
 }
-
